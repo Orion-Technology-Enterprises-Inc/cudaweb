@@ -5,6 +5,8 @@
 *.sh                             text eol=lf
 cudawebalpha/client/build/deb/*  text eol=lf
 *.service                        text eol=lf
+# Python files carry shebangs and run on Linux robots and hosts.
+*.py                             text eol=lf
 
 # Windows scripts keep CRLF.
 *.ps1  text eol=crlf
