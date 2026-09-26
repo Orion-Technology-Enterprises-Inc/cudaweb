@@ -1,0 +1,52 @@
+# CudaWeb client runtime - BASE requirements (CPU / no GPU).
+# Verified against PyPI 2026-08-18. See requirements-cuda*.txt for GPU installs.
+#
+# Python 3.12 is the supported target (3.13 also works). numpy>=2.5 requires
+# >=3.12, so 3.11 is no longer supported.
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch==2.13.0
+torchvision==0.28.0
+torchaudio==2.11.0
+
+# --- Hugging Face stack -------------------------------------------------
+# NOTE: transformers 5.x and huggingface_hub 1.x are MAJOR releases with
+# breaking API changes vs the 4.x/0.x lines this app was originally written
+# against. See docs/MIGRATION-transformers-5.md.
+transformers==5.15.0
+tokenizers==0.22.2        # transformers 5.15.0 needs >=0.22.0,<=0.23.0; 0.23.0 was never released (rc only), so 0.22.2 is the ceiling
+huggingface_hub==1.27.0
+safetensors==0.8.0
+datasets==5.0.1
+accelerate==1.14.0
+peft==0.20.0
+trl==1.10.0
+hf-transfer==0.1.9
+
+# --- Vision / multimodal (VLM fine-tuning) ------------------------------
+pillow==12.3.0
+qwen-vl-utils==0.0.14
+# SmolVLM's processor spells numbers out when it builds a prompt and
+# imports num2words to do it. transformers does not declare the dependency,
+# so the model downloads and the weights load and only then does the
+# processor raise "Package `num2words` is required to run SmolVLM
+# processor" - a failed model load with nothing wrong with the model.
+num2words==0.5.14
+av==18.1.0
+
+# --- Tokenizer / serialization ------------------------------------------
+sentencepiece==0.2.2
+protobuf==7.35.1
+pyarrow==25.0.1
+numpy==2.5.2
+
+# --- Local serving ------------------------------------------------------
+ollama==0.6.2
+
+# --- GGUF export --------------------------------------------------------
+gguf==0.19.0
+
+# --- Device probing -----------------------------------------------------
+nvidia-ml-py==13.610.43
+psutil==7.2.2

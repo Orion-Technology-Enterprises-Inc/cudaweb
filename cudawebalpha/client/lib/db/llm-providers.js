@@ -1,0 +1,111 @@
+'use server';
+import { db } from '@/lib/db/index';
+
+const LOCALHF_PROVIDER = { id: 'localhf', name: 'Local HF (CUDA)', apiUrl: '' };
+
+/**
+ * The providers this app brings with it, as opposed to the ones somebody adds.
+ *
+ * They are backfilled into an existing database rather than only seeded into a
+ * new one. A provider added in a later version would otherwise never appear
+ * for anyone who had already run the app once - which is exactly what happened
+ * to the LinkdOut and cudawebDC endpoints: they were in constant/model.js, so
+ * the code knew about them, but this table is what the model settings and the
+ * dataset generation config actually read, and they were not in it.
+ *
+ * Both point at THIS app rather than at the services directly. That
+ * indirection is what resolves which coordinator a model belongs to - see
+ * app/api/linkdout/v1 and app/api/cudawebdc/v1.
+ */
+const BUILT_IN_PROVIDERS = [
+  LOCALHF_PROVIDER,
+  {
+    id: 'cudawebdc',
+    name: 'cudawebDC cluster',
+    apiUrl: 'http://127.0.0.1:1717/api/cudawebdc/v1/'
+  },
+  {
+    id: 'linkdout',
+    name: 'LinkdOut server',
+    apiUrl: 'http://127.0.0.1:1717/api/linkdout/v1/'
+  }
+];
+
+export async function getLlmProviders() {
+  try {
+    let list = await db.llmProviders.findMany();
+    if (list.length !== 0) {
+      const have = new Set(list.map(p => p.id));
+      const missing = BUILT_IN_PROVIDERS.filter(p => !have.has(p.id));
+      if (missing.length) {
+        await db.llmProviders.createMany({ data: missing });
+        list = await db.llmProviders.findMany();
+      }
+      return list;
+    }
+
+    let data = [
+      {
+        id: 'ollama',
+        name: 'Ollama',
+        apiUrl: 'http://127.0.0.1:11434/api'
+      },
+      {
+        id: 'openai',
+        name: 'OpenAI',
+        apiUrl: 'https://api.openai.com/v1/'
+      },
+      {
+        id: 'siliconcloud',
+        name: '硅基流动',
+        apiUrl: 'https://api.siliconflow.cn/v1/'
+      },
+      {
+        id: 'deepseek',
+        name: 'DeepSeek',
+        apiUrl: 'https://api.deepseek.com/v1/'
+      },
+      {
+        id: '302ai',
+        name: '302.AI',
+        apiUrl: 'https://api.302.ai/v1/'
+      },
+      {
+        id: 'zhipu',
+        name: '智谱AI',
+        apiUrl: 'https://open.bigmodel.cn/api/paas/v4/'
+      },
+      {
+        id: 'Doubao',
+        name: '火山引擎',
+        apiUrl: 'https://ark.cn-beijing.volces.com/api/v3/'
+      },
+      {
+        id: 'groq',
+        name: 'Groq',
+        apiUrl: 'https://api.groq.com/openai'
+      },
+      {
+        id: 'grok',
+        name: 'Grok',
+        apiUrl: 'https://api.x.ai'
+      },
+      {
+        id: 'openRouter',
+        name: 'OpenRouter',
+        apiUrl: 'https://openrouter.ai/api/v1/'
+      },
+      {
+        id: 'alibailian',
+        name: '阿里云百炼',
+        apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1'
+      },
+      ...BUILT_IN_PROVIDERS
+    ];
+    await db.llmProviders.createMany({ data });
+    return data;
+  } catch (error) {
+    console.error('Failed to get llmProviders in database');
+    throw error;
+  }
+}

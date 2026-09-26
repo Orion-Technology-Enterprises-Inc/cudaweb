@@ -1,0 +1,22 @@
+[
+  {
+    "question": "What is machine learning?",
+    "answer": "Machine learning is a subset of artificial intelligence that enables systems to learn and improve from experience without being explicitly programmed. It uses algorithms to analyze data, identify patterns, and make predictions or decisions."
+  },
+  {
+    "question": "How does a neural network work?",
+    "answer": "A neural network is a computing system inspired by biological neural networks. It consists of interconnected nodes (neurons) organized in layers. Data flows through input layers, hidden layers where processing occurs, and output layers that produce results. Each connection has a weight that adjusts during training to minimize errors."
+  },
+  {
+    "question": "What is deep learning?",
+    "answer": "Deep learning is a subset of machine learning that uses neural networks with multiple hidden layers (hence 'deep'). It can automatically learn hierarchical representations of data, making it particularly effective for complex tasks like image recognition, natural language processing, and speech recognition."
+  },
+  {
+    "question": "What is the difference between supervised and unsupervised learning?",
+    "answer": "Supervised learning uses labeled training data where the correct output is known, allowing the model to learn by comparing its predictions to the correct answers. Unsupervised learning works with unlabeled data, finding hidden patterns or structures without predefined outputs."
+  },
+  {
+    "question": "What is a transformer model?",
+    "answer": "A transformer is a deep learning architecture that uses attention mechanisms to process sequences of data. Unlike recurrent neural networks, transformers can process all parts of a sequence in parallel, making them highly efficient. They form the basis of models like GPT, BERT, and many modern language models."
+  }
+]

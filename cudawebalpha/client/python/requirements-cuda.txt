@@ -1,0 +1,67 @@
+# cudaweb client runtime - CUDA requirements (DEFAULT GPU INSTALL).
+#
+# CUDA 13.0. Requires an NVIDIA driver r580+; covers Ampere, Ada and Blackwell.
+#
+# Why cu130 and not cu129: on the Windows wheel index the cu129 build of torch
+# stops at 2.9.0, while cu130 and cu126 both carry the current 2.13.0. An
+# earlier revision of this file pinned torch==2.13.0+cu129, which simply does
+# not exist for win_amd64 and failed with
+#   "Could not find a version that satisfies torch==2.13.0+cu129".
+# Verified against download.pytorch.org for cp312/cp313 win_amd64.
+#
+# Older drivers: requirements-cuda-legacy.txt (cu126, same torch, r525+)
+#
+# Verified 2026-08-18. Python 3.12/3.13.
+
+--extra-index-url https://download.pytorch.org/whl/cu130
+
+torch==2.13.0+cu130
+torchvision==0.28.0+cu130
+torchaudio==2.11.0+cu130
+
+transformers==5.15.0
+tokenizers==0.22.2        # transformers 5.15.0 needs >=0.22.0,<=0.23.0; 0.23.0 was never released (rc only), so 0.22.2 is the ceiling
+huggingface_hub==1.27.0
+safetensors==0.8.0
+datasets==5.0.1
+accelerate==1.14.0
+peft==0.20.0
+trl==1.10.0
+hf-transfer==0.1.9
+
+# --- Quantized training / inference -------------------------------------
+bitsandbytes==0.50.1
+
+# --- Vision / multimodal (VLM fine-tuning) ------------------------------
+pillow==12.3.0
+qwen-vl-utils==0.0.14
+# SmolVLM's processor spells numbers out when it builds a prompt and
+# imports num2words to do it. transformers does not declare the dependency,
+# so the model downloads and the weights load and only then does the
+# processor raise "Package `num2words` is required to run SmolVLM
+# processor" - a failed model load with nothing wrong with the model.
+num2words==0.5.14
+av==18.1.0
+timm==1.0.28
+
+# --- Tokenizer / serialization ------------------------------------------
+sentencepiece==0.2.2
+protobuf==7.35.1
+pyarrow==25.0.1
+numpy==2.5.2
+
+# --- Local serving ------------------------------------------------------
+ollama==0.6.2
+
+# --- GGUF export --------------------------------------------------------
+gguf==0.19.0
+
+# --- Device probing -----------------------------------------------------
+nvidia-ml-py==13.610.43
+psutil==7.2.2
+
+# --- Optional accelerators ----------------------------------------------
+# Not installed by default: both need a CUDA toolchain and take 20-60 min to
+# build on Windows. The trainer detects them at runtime and falls back to SDPA.
+# flash-attn==2.8.3.post1
+# liger-kernel==0.8.1

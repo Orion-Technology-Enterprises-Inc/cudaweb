@@ -1,0 +1,347 @@
+{
+  "name": "cudaweb-client",
+  "version": "2.0.0",
+  "private": true,
+  "author": {
+    "name": "Orion Technology Enterprises",
+    "email": "ernest@oriontechenterprises.com"
+  },
+  "homepage": "https://github.com/oriontech/cudaweb-client",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "db:studio": "cross-env DATABASE_URL=file:./prisma/db.sqlite prisma studio",
+    "db:push": "prisma db push",
+    "db:template": "node prisma/generate-template.js",
+    "db:test-generation": "node prisma/test-db-generation.js",
+    "db:template-safe": "node prisma/test-db-generation.js && node prisma/generate-template.js",
+    "dev": "cross-env DATABASE_URL=file:./prisma/db.sqlite prisma db push && pnpm run prisma:prepare && cross-env DATABASE_URL=file:./prisma/db.sqlite next dev -p 1717",
+    "build": "cross-env NODE_OPTIONS=--max-old-space-size=4096 prisma db push && pnpm run prisma:prepare && next build",
+    "start": "next start -p 1717",
+    "lint": "next lint",
+    "electron": "node scripts/electron.js .",
+    "electron-dev": "concurrently \"pnpm dev\" \"wait-on http://localhost:1717 && node scripts/electron.js .\"",
+    "build-win": "node scripts/build-electron.js --platform=win",
+    "build-linux": "node scripts/build-electron.js --platform=linux",
+    "build-win-cpu": "node scripts/build-electron.js --platform=win --variant=cpu",
+    "build-win-cuda": "node scripts/build-electron.js --platform=win --variant=cuda",
+    "prettier": "npx prettier --write .",
+    "build-linux-deb": "node scripts/build-electron.js --platform=linux --variant=cuda --target=deb",
+    "prisma:prepare": "node scripts/prepare-prisma-for-build.js"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^1.3.24",
+    "@ai-sdk/openai-compatible": "^1.0.22",
+    "@dweb-browser/zstd-wasm": "^1.0.0",
+    "@emotion/react": "^11.11.3",
+    "@emotion/styled": "^11.11.0",
+    "@fontsource/inter": "^5.0.16",
+    "@fontsource/jetbrains-mono": "^5.0.18",
+    "@huggingface/hub": "^2.15.0",
+    "@hyzyla/pdfium": "2.1.9",
+    "@langchain/core": "^1.1.7",
+    "@lobehub/icons": "^1.96.0",
+    "@mui/icons-material": "5.18.0",
+    "@mui/lab": "5.0.0-alpha.176",
+    "@mui/material": "5.18.0",
+    "@opendocsg/pdf2md": "^0.2.1",
+    "@openrouter/ai-sdk-provider": "^0.4.5",
+    "@prisma/client": "6.19.3",
+    "@swc/helpers": "^0.5.18",
+    "adm-zip": "^0.5.16",
+    "ai": "^4.3.19",
+    "antd": "^6.6.1",
+    "archiver": "^7.0.1",
+    "axios": "^1.19.0",
+    "builder-util-runtime": "^9.5.1",
+    "date-fns": "^4.1.0",
+    "debug": "^4.4.3",
+    "electron-updater": "^6.8.9",
+    "formidable": "^3.5.2",
+    "framer-motion": "^12.4.10",
+    "fs-extra": "^11.2.0",
+    "github-markdown-css": "^5.8.1",
+    "graceful-fs": "^4.2.11",
+    "i18next": "^24.2.2",
+    "i18next-browser-languagedetector": "^8.0.4",
+    "image-size": "^2.0.2",
+    "jotai": "^2.20.2",
+    "js-yaml": "^4.1.1",
+    "jsonfile": "^6.2.0",
+    "jsonrepair": "^3.13.1",
+    "jszip": "^3.10.1",
+    "langchain": "^0.3.24",
+    "lazy-val": "^1.0.5",
+    "lodash.escaperegexp": "^4.1.2",
+    "lodash.isequal": "^4.5.0",
+    "mammoth": "^1.9.0",
+    "ms": "^2.1.3",
+    "nanoid": "^5.1.5",
+    "next": "14.2.35",
+    "next-themes": "^0.2.1",
+    "ollama": "^0.6.3",
+    "ollama-ai-provider": "^1.2.0",
+    "opener": "^1.5.2",
+    "pdf2md-js": "1.0.8",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-i18next": "^15.4.1",
+    "react-markdown": "^10.1.0",
+    "react-syntax-highlighter": "^16.1.0",
+    "recharts": "^2.15.4",
+    "sax": "^1.4.4",
+    "semver": "^7.7.3",
+    "sharp": "^0.35.3",
+    "sonner": "^2.0.3",
+    "styled-jsx": "^5.1.7",
+    "tiny-typed-emitter": "^2.1.0",
+    "turndown": "^7.2.0",
+    "universalify": "^2.0.1",
+    "xmldom": "^0.6.0",
+    "zhipu-ai-provider": "^0.1.1",
+    "zod": "^3.25.76"
+  },
+  "optionalDependencies": {
+    "@img/sharp-win32-x64": "0.35.3",
+    "@img/sharp-linux-x64": "0.35.3",
+    "@img/sharp-libvips-linux-x64": "1.3.2"
+  },
+  "license": "AGPL 3.0",
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "@electron/rebuild": "^4.0.2",
+    "concurrently": "^8.2.2",
+    "cross-env": "^7.0.3",
+    "electron": "^43.4.0",
+    "electron-builder": "^26.15.3",
+    "husky": "^9.1.7",
+    "lint-staged": "15.5.2",
+    "prisma": "6.19.3",
+    "wait-on": "^7.2.0"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,json,md}": "npm run prettier"
+  },
+  "main": "electron/main.js",
+  "description": "CudaWeb - distributed CUDA fine-tuning and inference client",
+  "build": {
+    "appId": "com.oriontech.cudaweb",
+    "productName": "cudaweb",
+    "files": [
+      "node_modules/@prisma/client/**/*",
+      "node_modules/**/*",
+      "electron/**/*",
+      "lib/**/*",
+      "package.json",
+      "public/**/*",
+      "locales/**/*",
+      ".next/**/*",
+      "!node_modules/.prisma/**/*",
+      "!node_modules/.cache/**/*",
+      "!node_modules/.bin/**/*",
+      "!node_modules/.vite/**/*",
+      "!**/*.{md,map}",
+      "!**/*.{md,map,ts,flow,mk,d.ts.map}",
+      "!**/node_modules/**/{test,tests,__tests__,spec,__mocks__}/**",
+      "!**/{.eslintrc,.eslintrc.js,.eslintrc.json,.prettierrc,.editorconfig,.nvmrc}",
+      "!**/{CHANGELOG,readme}*",
+      "!**/node_modules/**/*.{c,cc,cpp,h,hpp,gyp,gypi}",
+      "!**/node_modules/.bin/**",
+      "!**/@img/sharp-{darwin,linux,linuxmusl,wasm32,freebsd,webcontainers}*/**",
+      "!**/@next/swc-{darwin,linux}*/**",
+      "!.next/cache/**",
+      "!**/.next/cache/**",
+      "!**/@prisma/engines/**/*debian*",
+      "!**/@prisma/engines/**/*linux*",
+      "!**/@prisma/engines/**/*darwin*",
+      "!**/.prisma/client/*debian*.node",
+      "!**/.prisma/client/*linux*.node",
+      "!**/.prisma/client/*darwin*.node",
+      "!**/.prisma/client/libquery_engine-debian*",
+      "!**/.prisma/client/libquery_engine-linux*",
+      "!**/.prisma/client/libquery_engine-darwin*"
+    ],
+    "extraResources": [
+      {
+        "from": "node_modules/.prisma",
+        "to": "app/node_modules/.prisma",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "python/bundled",
+        "to": "python/bundled",
+        "filter": [
+          "**/*",
+          "!archives/**/*"
+        ]
+      },
+      {
+        "from": "python/requirements.txt",
+        "to": "python/requirements.txt"
+      },
+      {
+        "from": "python/requirements-cuda.txt",
+        "to": "python/requirements-cuda.txt"
+      },
+      {
+        "from": "python/services",
+        "to": "python/services",
+        "filter": [
+          "**/*.py"
+        ]
+      },
+      {
+        "from": "python/vendor",
+        "to": "python/vendor",
+        "filter": [
+          "**/*.py",
+          "**/*.txt",
+          "**/*.toml",
+          "**/py.typed",
+          "!**/__pycache__/**"
+        ]
+      },
+      "prisma/template.sqlite",
+      "prisma/sql.json",
+      "prisma/schema.prisma",
+      "build-config.yaml",
+      "bootstrap.sh",
+      "bootstrap.ps1",
+      "INSTALL-TROUBLESHOOTING.md",
+      "bootstrap.js",
+      {
+        "from": "scripts",
+        "to": "scripts",
+        "filter": [
+          "bootstrap-core.js",
+          "read-yaml-config.js",
+          "logger.js",
+          "runtime-probe.js",
+        "collect-install-diagnostics.ps1"
+        ]
+      },
+      {
+        "from": "python/requirements-cuda-legacy.txt",
+        "to": "python/requirements-cuda-legacy.txt"
+      },
+      {
+        "from": "python/requirements-cuda-next.txt",
+        "to": "python/requirements-cuda-next.txt"
+      },
+      {
+        "from": "python/check_cuda.py",
+        "to": "python/check_cuda.py"
+      },
+      {
+        "from": "python/get_gpu_memory.py",
+        "to": "python/get_gpu_memory.py"
+      },
+      {
+        "from": "../cudawebDC",
+        "to": "cudawebDC",
+        "filter": [
+          "**/*.py",
+          "**/*.toml",
+          "**/*.cfg",
+          "**/*.txt",
+          "**/*.md",
+          "!**/__pycache__/**"
+        ]
+      },
+      {
+        "from": "../linkdout-backend",
+        "to": "linkdout",
+        "filter": [
+          "**/*.py",
+          "**/*.md",
+          "**/*.txt",
+          "!**/__pycache__/**",
+          "!**/tests/**",
+          "!*.db"
+        ]
+      }
+    ],
+    "directories": {
+      "buildResources": "public",
+      "output": "dist"
+    },
+    "asar": true,
+    "compression": "normal",
+    "beforePack": "./scripts/verify-prisma-before-pack.js",
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Science",
+      "maintainer": "Orion Technology Enterprises <ernest@oriontechenterprises.com>",
+      "icon": "public/icon.png",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "cudawebinstall.${ext}",
+      "icon": "public/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "cudaweb",
+      "include": "build/installer.nsh",
+      "differentialPackage": false,
+      "menuCategory": false
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0"
+      ],
+      "recommends": [
+        "nvidia-driver-570 | nvidia-driver-535",
+        "python3-venv (>= 3.12)"
+      ],
+      "afterInstall": "build/deb/postinst",
+      "afterRemove": "build/deb/prerm"
+    },
+    "asarUnpack": [
+      "**/node_modules/sharp/**",
+      "**/node_modules/js-yaml/**",
+      "**/node_modules/@img/**",
+      "**/python/**",
+      "**/scripts/**",
+      "**/cudawebDC/**",
+      "**/*.{node,dll,exe,so,dylib}",
+      "**/node_modules/@hyzyla/**",
+      "**/*.wasm"
+    ]
+  }
+}

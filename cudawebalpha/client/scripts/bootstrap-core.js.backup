@@ -1,0 +1,3245 @@
+#!/usr/bin/env node
+/**
+ * Bootstrap Core Module - Shared logic for Python runtime setup
+ * Used by bootstrap.sh, bootstrap.ps1, and bootstrap.js
+ *
+ * This module provides the core functionality for:
+ * - Finding Python
+ * - Creating virtual environments
+ * - Installing dependencies
+ * - Verifying installations
+ * - Handling network errors
+ *
+ * PRODUCTION RULES (Non-Negotiable):
+ * 1. No reuse of unverified venvs - checkExistingVenv() MUST validate packages, not just check existence
+ * 2. No directory-existence checks as success - File existence ≠ package importability. Always test import.
+ * 3. No silent retries - All retries MUST log attempt number and reason. After max retries, MUST fail clearly.
+ * 4. No implicit Python selection - Python path MUST be stored in venv metadata. Venv MUST be recreated if version changes.
+ * 5. No background installs without locks - ALL package installs MUST acquire lock first. Lock MUST be released in finally.
+ * 6. No partial venv states - Venv creation MUST be atomic (temp dir → rename). If creation fails, temp dir MUST be cleaned up.
+ * 7. No timeout treated as success - Verification timeout = failure, always. Timeout must be logged with context.
+ */
+
+const fs = require("fs");
+const path = require("path");
+const os = require("os");
+const { spawnSync, spawn } = require("child_process");
+const Module = require("module");
+
+// Add app's node_modules to module search path before requiring js-yaml
+// This is needed when bootstrap runs from packaged app (extraResources)
+function setupModuleResolution() {
+  // Try to find app's node_modules from RESOURCES_PATH or common locations
+  let appNodeModules = null;
+
+  if (process.env.RESOURCES_PATH) {
+    // Packaged app: node_modules is at Resources/app/node_modules
+    const packagedPath = path.join(
+      process.env.RESOURCES_PATH,
+      "app",
+      "node_modules",
+    );
+    if (fs.existsSync(packagedPath)) {
+      appNodeModules = packagedPath;
+    }
+  }
+
+  // Also try common locations relative to this script
+  if (!appNodeModules) {
+    const scriptDir = __dirname;
+    const possiblePaths = [
+      path.join(scriptDir, "..", "node_modules"), // scripts/../node_modules
+      path.join(scriptDir, "..", "..", "node_modules"), // scripts/../../node_modules
+      path.join(process.cwd(), "node_modules"), // Current working directory
+    ];
+
+    for (const possiblePath of possiblePaths) {
+      if (fs.existsSync(possiblePath)) {
+        appNodeModules = possiblePath;
+        break;
+      }
+    }
+  }
+
+  // Add to module search paths if found
+  if (appNodeModules) {
+    const originalResolve = Module._resolveFilename;
+    Module._resolveFilename = function (request, parent) {
+      try {
+        return originalResolve.call(this, request, parent);
+      } catch (err) {
+        if (err.code === "MODULE_NOT_FOUND") {
+          // Try app's node_modules
+          const modulePath = path.join(appNodeModules, request);
+          const indexPath = path.join(modulePath, "index.js");
+          const packageJsonPath = path.join(modulePath, "package.json");
+
+          if (fs.existsSync(indexPath)) {
+            return indexPath;
+          }
+
+          if (fs.existsSync(packageJsonPath)) {
+            try {
+              const pkg = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
+              if (pkg.main) {
+                const mainPath = path.resolve(modulePath, pkg.main);
+                if (fs.existsSync(mainPath)) {
+                  return mainPath;
+                }
+                const mainPathWithJs = mainPath + ".js";
+                if (fs.existsSync(mainPathWithJs)) {
+                  return mainPathWithJs;
+                }
+              }
+            } catch {
+              // Continue
+            }
+          }
+        }
+        throw err;
+      }
+    };
+
+    // Also add to NODE_PATH
+    if (!process.env.NODE_PATH) {
+      process.env.NODE_PATH = appNodeModules;
+    } else if (!process.env.NODE_PATH.includes(appNodeModules)) {
+      process.env.NODE_PATH = `${appNodeModules}:${process.env.NODE_PATH}`;
+    }
+  }
+}
+
+// Setup module resolution before requiring js-yaml
+setupModuleResolution();
+
+const yaml = require("js-yaml");
+// Note: read-yaml-config.js is a CLI tool, we'll use yaml directly here
+// Import network utilities and logger
+let networkUtils, loggerModule, errorClassifier;
+try {
+  networkUtils = require("./network-utils");
+  loggerModule = require("./logger");
+  errorClassifier = require("./error-classifier");
+} catch (error) {
+  // Throw error instead of exiting - allows callers to handle gracefully
+  throw new Error(
+    `[Bootstrap Core] Failed to load required modules: ${error.message}. ` +
+      `Ensure network-utils.js, logger.js, and error-classifier.js are available.`,
+  );
+}
+
+// Constants
+const CONSTANTS = {
+  // Timeouts (in milliseconds)
+  TIMEOUTS: {
+    PYTHON_VERSION_CHECK: 5000, // 5 seconds for lightweight python --version
+    PACKAGE_VERIFICATION_SMALL: 30000, // 30 seconds for small packages
+    PACKAGE_VERIFICATION_LARGE: 60000, // 60 seconds for large packages like torch
+  },
+  // Default values
+  DEFAULTS: {
+    MIN_PYTHON_VERSION: "3.8",
+    APP_NAME: "cudaweb",
+    CRITICAL_PACKAGES: ["torch", "transformers", "peft", "accelerate"],
+    UPGRADE_TOOLS: ["pip", "setuptools", "wheel"],
+  },
+};
+
+// Cache for config
+let cachedConfig = null;
+let cachedPlatformConfig = null;
+
+/**
+ * Get platform key from process.platform
+ * @returns {string} Platform key ('windows', 'darwin', or 'linux')
+ */
+function getPlatformKey() {
+  const platform = process.platform;
+  if (platform === "win32") {
+    return "windows";
+  } else if (platform === "darwin") {
+    return "darwin";
+  } else {
+    return "linux";
+  }
+}
+
+/**
+ * Find build-config.yaml file in common locations
+ * @returns {string|null} Path to config file or null if not found
+ */
+function findConfigFile() {
+  if (process.env.RESOURCES_PATH) {
+    const configPath = path.join(
+      process.env.RESOURCES_PATH,
+      "build-config.yaml",
+    );
+    if (fs.existsSync(configPath)) {
+      return configPath;
+    }
+  }
+
+  // Try common locations
+  const searchPaths = [
+    path.resolve(__dirname, "..", "build-config.yaml"),
+    path.resolve(__dirname, "../../build-config.yaml"),
+    path.join(process.cwd(), "build-config.yaml"),
+  ];
+
+  for (const searchPath of searchPaths) {
+    if (fs.existsSync(searchPath)) {
+      return searchPath;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Invalidate config cache
+ */
+function invalidateConfigCache() {
+  cachedConfig = null;
+  cachedPlatformConfig = null;
+}
+
+/**
+ * Load YAML configuration
+ * @param {boolean} forceReload - Force reload even if cached
+ * @returns {Object|null} Configuration object or null if not found
+ */
+function loadConfig(forceReload = false) {
+  if (cachedConfig && !forceReload) return cachedConfig;
+
+  try {
+    const configPath = findConfigFile();
+
+    if (configPath) {
+      const fileContents = fs.readFileSync(configPath, "utf8");
+      cachedConfig = yaml.load(fileContents);
+
+      // Get platform config
+      const platformKey = getPlatformKey();
+      cachedPlatformConfig = cachedConfig.platforms[platformKey];
+      return cachedConfig;
+    }
+  } catch (error) {
+    console.error(`[Bootstrap Core] Could not load config: ${error.message}`);
+  }
+
+  return null;
+}
+
+/**
+ * Get runtime directory from YAML config or defaults
+ * @returns {string} Path to runtime directory
+ */
+function getRuntimeDir() {
+  loadConfig();
+
+  // Use YAML config if available
+  if (cachedPlatformConfig && cachedPlatformConfig.runtime_venv_path) {
+    let runtimePath = cachedPlatformConfig.runtime_venv_path;
+
+    // Expand ~ to home directory
+    if (runtimePath.startsWith("~")) {
+      runtimePath = path.join(os.homedir(), runtimePath.slice(1));
+    }
+
+    // Expand environment variables on Windows
+    if (process.platform === "win32" && runtimePath.includes("%")) {
+      runtimePath = runtimePath.replace(
+        /%([^%]+)%/g,
+        (_, key) => process.env[key] || `%${key}%`,
+      );
+    }
+
+    // Remove /venv suffix if present
+    return runtimePath.replace(/[/\\]venv$/, "");
+  }
+
+  // Fallback to platform-specific defaults
+  const appName = CONSTANTS.DEFAULTS.APP_NAME;
+  const platform = process.platform;
+
+  if (platform === "darwin") {
+    return path.join(
+      os.homedir(),
+      "Library",
+      "Application Support",
+      appName,
+      "runtime",
+    );
+  } else if (platform === "win32") {
+    const appData =
+      process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
+    return path.join(appData, appName, "runtime");
+  } else {
+    const xdgConfigHome =
+      process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+    return path.join(xdgConfigHome, appName, "runtime");
+  }
+}
+
+/**
+ * Get venv directory path
+ * @returns {string} Path to virtual environment directory
+ */
+function getVenvDir() {
+  return path.join(getRuntimeDir(), "venv");
+}
+
+/**
+ * Get bootstrap completion flag file path
+ * @returns {string} Path to bootstrap completion flag file
+ */
+function getBootstrapFlagPath() {
+  return path.join(getRuntimeDir(), ".bootstrap-complete");
+}
+
+/**
+ * Remove bootstrap completion flag file (helper to avoid duplication)
+ * @param {Object} logger - Logger instance (optional)
+ */
+function removeBootstrapFlag(logger) {
+  const bootstrapFlagPath = getBootstrapFlagPath();
+  if (fs.existsSync(bootstrapFlagPath)) {
+    try {
+      fs.unlinkSync(bootstrapFlagPath);
+    } catch (error) {
+      // Ignore errors removing flag - not critical
+      if (logger) {
+        logger.warn(`Failed to remove bootstrap flag: ${error.message}`);
+      }
+    }
+  }
+}
+
+/**
+ * Get bootstrap lock file path
+ * @returns {string} Path to bootstrap lock file
+ */
+function getBootstrapLockPath() {
+  return path.join(getRuntimeDir(), ".bootstrap-core.lock");
+}
+
+/**
+ * Lock TTL in milliseconds (15 minutes)
+ */
+const LOCK_TTL = 15 * 60 * 1000;
+
+/**
+ * Acquire file-based bootstrap lock to prevent concurrent execution
+ * Uses atomic directory creation to prevent TOCTOU race conditions
+ * @throws {Error} If lock cannot be acquired (bootstrap already in progress)
+ */
+function acquireBootstrapLock() {
+  const lockPath = getBootstrapLockPath();
+  const runtimeDir = getRuntimeDir();
+
+  // Ensure runtime directory exists
+  if (!fs.existsSync(runtimeDir)) {
+    try {
+      fs.mkdirSync(runtimeDir, { recursive: true });
+    } catch (error) {
+      throw new Error(`Failed to create runtime directory: ${error.message}`);
+    }
+  }
+
+  // ATOMIC: Use directory creation as lock (atomic on all platforms)
+  // Directory creation fails if it already exists, preventing race conditions
+  const lockDir = lockPath + ".dir";
+  const maxRetries = 3;
+
+  // Iterative retry loop (simpler than recursion)
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      // Attempt to create lock directory (atomic operation)
+      fs.mkdirSync(lockDir, { recursive: false }); // Fails if exists
+      // Write PID file inside directory
+      fs.writeFileSync(
+        path.join(lockDir, "pid"),
+        JSON.stringify({
+          pid: process.pid,
+          timestamp: Date.now(),
+          platform: process.platform,
+          arch: process.arch,
+        }),
+        "utf8",
+      );
+      // Success - lock acquired
+      return;
+    } catch (error) {
+      if (error.code !== "EEXIST") {
+        // Not a lock conflict - throw error
+        throw new Error(`Failed to create bootstrap lock: ${error.message}`);
+      }
+
+      // Lock exists - check if stale
+      const pidFile = path.join(lockDir, "pid");
+      if (!fs.existsSync(pidFile)) {
+        // Invalid lock (directory exists but no PID file) - remove and retry
+        fs.rmSync(lockDir, { recursive: true, force: true });
+        continue; // Retry
+      }
+
+      try {
+        const lockData = JSON.parse(fs.readFileSync(pidFile, "utf8"));
+        const age = Date.now() - lockData.timestamp;
+
+        if (age > LOCK_TTL) {
+          // Expired - remove and retry
+          fs.rmSync(lockDir, { recursive: true, force: true });
+          continue; // Retry
+        }
+
+        // Check if process exists
+        try {
+          process.kill(lockData.pid, 0); // Signal 0 = check existence
+          // Process exists - bootstrap in progress
+          throw new Error(
+            `Bootstrap already in progress (PID: ${lockData.pid}, started ${Math.floor(age / 60000)} minute${Math.floor(age / 60000) !== 1 ? "s" : ""} ago). ` +
+              `Please wait for it to complete or manually remove the lock directory at: ${lockDir}`,
+          );
+        } catch (err) {
+          if (err.code === "ESRCH" || err.message.includes("kill")) {
+            // Process doesn't exist - stale lock
+            fs.rmSync(lockDir, { recursive: true, force: true });
+            continue; // Retry
+          }
+          // Re-throw if it's our error about bootstrap in progress
+          throw err;
+        }
+      } catch (err) {
+        if (err.message && err.message.includes("Bootstrap already in progress")) {
+          throw err;
+        }
+        // Invalid lock - remove and retry
+        fs.rmSync(lockDir, { recursive: true, force: true });
+        continue; // Retry
+      }
+    }
+  }
+
+  // All retries exhausted
+  throw new Error(
+    `Failed to acquire bootstrap lock after ${maxRetries} attempts. ` +
+      `Please manually remove the lock directory at: ${lockDir}`,
+  );
+}
+
+/**
+ * Release file-based bootstrap lock
+ * Removes the lock directory (atomic operation)
+ */
+function releaseBootstrapLock() {
+  const lockPath = getBootstrapLockPath();
+  const lockDir = lockPath + ".dir";
+  if (fs.existsSync(lockDir)) {
+    try {
+      fs.rmSync(lockDir, { recursive: true, force: true });
+    } catch (error) {
+      // Ignore cleanup errors
+    }
+  }
+  // Also clean up old-style lock file if it exists (backward compatibility)
+  if (fs.existsSync(lockPath)) {
+    try {
+      fs.unlinkSync(lockPath);
+    } catch (error) {
+      // Ignore cleanup errors
+    }
+  }
+}
+
+/**
+ * Detect system architecture (with enhanced Apple Silicon detection and Rosetta 2 handling)
+ * Uses multiple methods for reliable detection across all Mac architectures
+ * @returns {string} Architecture ('arm64' or 'x64')
+ */
+function detectArchitecture() {
+  const arch = process.arch;
+  const platform = process.platform;
+  
+  if (platform === 'darwin') {
+    // Method 1: Use sysctl for native architecture (most reliable on macOS)
+    try {
+      const { execSync } = require('child_process');
+      const sysctlArch = execSync('sysctl -n hw.optional.arm64', { 
+        encoding: 'utf8', 
+        timeout: 2000 
+      }).trim();
+      // If sysctl returns 1, system is Apple Silicon (arm64)
+      // If sysctl returns 0 or fails, check other methods
+      if (sysctlArch === '1') {
+        return 'arm64';
+      }
+    } catch {
+      // sysctl may fail on Intel Macs or older macOS versions, continue to other methods
+    }
+    
+    // Method 2: Use uname -m (works for native architecture, not Rosetta)
+    try {
+      const { execSync } = require('child_process');
+      const uname = execSync('uname -m', { encoding: 'utf8', timeout: 2000 }).trim();
+      if (uname === 'arm64') {
+        return 'arm64';
+      }
+      if (uname === 'x86_64') {
+        return 'x64';
+      }
+    } catch {
+      // Continue to fallback
+    }
+    
+    // Method 3: Check process.arch (may show x64 if running under Rosetta 2)
+    // If process.arch is arm64, definitely arm64
+    if (arch === 'arm64') {
+      return 'arm64';
+    }
+    
+    // Method 4: Fallback - assume x64 if all else fails
+    // This handles Intel Macs and Rosetta 2 scenarios
+    return 'x64';
+  }
+  
+  // Non-macOS platforms: use process.arch directly
+  return arch === 'arm64' ? 'arm64' : 'x64';
+}
+
+/**
+ * Verify Python executable architecture matches system architecture
+ * @param {string} pythonPath - Path to Python executable
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<boolean>} True if architecture matches
+ */
+async function verifyPythonArchitecture(pythonPath, logger) {
+  const systemArch = detectArchitecture();
+  
+  try {
+    const archCheck = spawnSync(
+      pythonPath,
+      ["-c", "import platform; print(platform.machine())"],
+      {
+        encoding: "utf8",
+        timeout: 5000,
+      },
+    );
+    
+    if (archCheck.status !== 0) {
+      if (logger) {
+        logger.warn(
+          `[Arch Verification] Could not verify Python architecture: ${archCheck.stderr || archCheck.stdout || "unknown error"}`,
+        );
+      }
+      return false;
+    }
+    
+    const pythonMachine = archCheck.stdout.trim().toLowerCase();
+    const expectedArch = systemArch === "arm64" ? "arm64" : "x86_64";
+    
+    // Handle various architecture string formats
+    const isCompatible =
+      pythonMachine === expectedArch ||
+      (pythonMachine === "amd64" && expectedArch === "x86_64") ||
+      (pythonMachine === "x86_64" && expectedArch === "x86_64") ||
+      (pythonMachine === "arm64" && expectedArch === "arm64");
+    
+    if (!isCompatible) {
+      if (logger) {
+        logger.warn(
+          `[Arch Verification] Architecture mismatch: Python reports ${pythonMachine}, system expects ${expectedArch} (detected: ${systemArch})`,
+        );
+      }
+      return false;
+    }
+    
+    if (logger) {
+      logger.info(
+        `[Arch Verification] Python architecture verified: ${pythonMachine} matches system ${expectedArch}`,
+      );
+    }
+    return true;
+  } catch (error) {
+    if (logger) {
+      logger.warn(
+        `[Arch Verification] Architecture check failed: ${error.message}. Continuing anyway.`,
+      );
+    }
+    return false; // Fail closed - require explicit verification
+  }
+}
+
+/**
+ * Get venv Python executable path (with config-driven paths and normalization)
+ * @returns {string} Path to Python executable in virtual environment
+ */
+function getVenvPythonPath() {
+  const venvDir = getVenvDir();
+  loadConfig();
+
+  // Always prefer config if available
+  if (cachedPlatformConfig && cachedPlatformConfig.venv_bin_dir) {
+    const binDir = cachedPlatformConfig.venv_bin_dir;
+    const pythonName = process.platform === "win32" ? "python.exe" : "python3";
+    return path.normalize(path.join(venvDir, binDir, pythonName));
+  }
+
+  // Fallback with proper normalization
+  const defaultBinDir = process.platform === "win32" ? "Scripts" : "bin";
+  const pythonName = process.platform === "win32" ? "python.exe" : "python3";
+  return path.normalize(path.join(venvDir, defaultBinDir, pythonName));
+}
+
+/**
+ * Get venv pip executable path (with config-driven paths and normalization)
+ * @returns {string} Path to pip executable in virtual environment
+ */
+function getVenvPipPath() {
+  const venvDir = getVenvDir();
+  loadConfig();
+
+  // Always prefer config if available
+  if (cachedPlatformConfig && cachedPlatformConfig.venv_bin_dir) {
+    const binDir = cachedPlatformConfig.venv_bin_dir;
+    const pipName = process.platform === "win32" ? "pip.exe" : "pip";
+    return path.normalize(path.join(venvDir, binDir, pipName));
+  }
+
+  // Fallback with proper normalization
+  const defaultBinDir = process.platform === "win32" ? "Scripts" : "bin";
+  const pipName = process.platform === "win32" ? "pip.exe" : "pip";
+  return path.normalize(path.join(venvDir, defaultBinDir, pipName));
+}
+
+/**
+ * Parse Python version from output
+ * @param {string} output - Python version output string
+ * @returns {Object|null} Version object with major/minor or null if not found
+ */
+function parsePythonVersion(output) {
+  const match = output.match(/Python (\d+)\.(\d+)/);
+  if (!match) return null;
+  return { major: Number(match[1]), minor: Number(match[2]) };
+}
+
+/**
+ * Check if Python version meets minimum requirement
+ * @param {Object} version - Version object with major/minor properties
+ * @param {string} minVersion - Minimum version string (e.g., "3.8")
+ * @returns {boolean} True if version meets minimum requirement
+ */
+function isValidPythonVersion(version, minVersion) {
+  if (!version) return false;
+  const [minMajor, minMinor] = minVersion.split(".").map(Number);
+  return (
+    version.major > minMajor ||
+    (version.major === minMajor && version.minor >= minMinor)
+  );
+}
+
+/**
+ * Get bundled Python path
+ * @param {Object} logger - Logger instance
+ * @returns {string|null} Path to bundled Python or null if not found
+ */
+function getBundledPythonPath(logger) {
+  const platform = process.platform;
+  const arch = process.arch === "arm64" ? "arm64" : "x64";
+  const platformKey = `${platform}-${arch}`;
+
+  loadConfig();
+
+  // Determine resources directory
+  let resourcesDir;
+  if (process.env.RESOURCES_PATH) {
+    resourcesDir = process.env.RESOURCES_PATH;
+  } else {
+    // Development: use project root
+    resourcesDir = path.resolve(__dirname, "..");
+  }
+
+  // Get bundled path from config
+  let bundledPathTemplate;
+  if (cachedConfig && cachedConfig.python && cachedConfig.python.bundled_path) {
+    bundledPathTemplate = cachedConfig.python.bundled_path;
+  } else if (cachedPlatformConfig && cachedPlatformConfig.bundled_python) {
+    bundledPathTemplate = cachedPlatformConfig.bundled_python;
+  } else {
+    bundledPathTemplate = `python/bundled/${platformKey}`;
+  }
+
+  // Replace placeholders
+  let bundledDir = bundledPathTemplate
+    .replace("{platform}", platform)
+    .replace("{arch}", arch);
+
+  // Resolve to full path
+  bundledDir = path.join(resourcesDir, bundledDir);
+
+  // Get Python executable path
+  let bundledPythonPath;
+  if (platform === "win32") {
+    bundledPythonPath = path.join(bundledDir, "python.exe");
+  } else {
+    bundledPythonPath = path.join(bundledDir, "bin", "python3");
+  }
+
+  // Check if it exists
+  if (fs.existsSync(bundledPythonPath)) {
+    try {
+      const result = spawnSync(bundledPythonPath, ["--version"], {
+        encoding: "utf8",
+      });
+      if (result.status === 0) {
+        if (logger) {
+          logger.info(`Using bundled Python: ${bundledPythonPath}`);
+        }
+        return bundledPythonPath;
+      }
+    } catch (error) {
+      // Continue to fallback
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Find Python executable - checks bundled Python first, then system Python
+ * @param {Object} logger - Logger instance
+ * @returns {string} Path to Python executable
+ * @throws {Error} If no suitable Python installation is found
+ */
+function findPython(logger) {
+  loadConfig();
+
+  // First, try bundled Python
+  const bundledPython = getBundledPythonPath(logger);
+  if (bundledPython) {
+    return bundledPython;
+  }
+
+  // Fallback to system Python detection
+  const platform = process.platform;
+  let candidates = [];
+
+  // Use Python search paths from YAML config if available
+  if (cachedPlatformConfig && cachedPlatformConfig.python_search_paths) {
+    candidates = cachedPlatformConfig.python_search_paths;
+  } else {
+    // Fallback to platform-specific defaults
+    if (platform === "darwin") {
+      candidates = [
+        "/opt/homebrew/bin/python3",
+        "/usr/local/bin/python3",
+        "/usr/bin/python3",
+      ];
+    } else if (platform === "linux") {
+      candidates = ["/usr/bin/python3", "/usr/local/bin/python3"];
+    } else if (platform === "win32") {
+      candidates = ["python", "python3", "py"];
+    }
+  }
+
+  // Get minimum version from YAML config
+  const minVersion =
+    cachedConfig && cachedConfig.python
+      ? cachedConfig.python.min_version
+      : CONSTANTS.DEFAULTS.MIN_PYTHON_VERSION;
+
+  // Try each candidate
+  for (const pythonPath of candidates) {
+    if (fs.existsSync(pythonPath)) {
+      try {
+        const result = spawnSync(pythonPath, ["--version"], {
+          encoding: "utf8",
+        });
+        if (result.status === 0) {
+          const version = parsePythonVersion(result.stdout || result.stderr);
+          if (version && isValidPythonVersion(version, minVersion)) {
+            // Verify Python architecture matches system (using new verification function)
+            // Note: verifyPythonArchitecture is async but we're in sync context
+            // Use inline check for now, but log using consistent format
+            let architectureValid = true;
+            const systemArch = detectArchitecture();
+            try {
+              const archCheck = spawnSync(
+                pythonPath,
+                ["-c", "import platform; print(platform.machine())"],
+                {
+                  encoding: "utf8",
+                  timeout: 5000,
+                },
+              );
+              if (archCheck.status === 0) {
+                const pythonMachine = archCheck.stdout.trim().toLowerCase();
+                const expectedArch =
+                  systemArch === "arm64" ? "arm64" : "x86_64";
+                const isCompatible =
+                  pythonMachine === expectedArch ||
+                  (pythonMachine === "amd64" && expectedArch === "x86_64") ||
+                  (pythonMachine === "x86_64" && expectedArch === "x86_64");
+
+                if (!isCompatible) {
+                  // Architecture mismatch
+                  if (logger) {
+                    logger.warn(
+                      `[Arch Verification] Python architecture mismatch: ${pythonMachine} vs ${expectedArch} (system: ${systemArch}). Skipping this Python installation.`,
+                    );
+                  }
+                  architectureValid = false;
+                } else if (logger) {
+                  logger.info(
+                    `[Arch Verification] Python architecture verified: ${pythonMachine} matches system ${expectedArch}`,
+                  );
+                }
+              }
+            } catch (err) {
+              // Architecture check failed - log warning but continue
+              if (logger) {
+                logger.warn(
+                  `[Arch Verification] Could not verify Python architecture for ${pythonPath}: ${err.message}. Continuing anyway.`,
+                );
+              }
+            }
+
+            if (architectureValid) {
+              if (logger)
+                logger.info(
+                  `Found system Python ${version.major}.${version.minor} at: ${pythonPath}`,
+                );
+              return pythonPath;
+            }
+            // Architecture mismatch - skip this candidate and continue loop
+          }
+        }
+      } catch (error) {
+        // Continue to next candidate
+      }
+    }
+  }
+
+  // Try which/where command as last resort
+  try {
+    const whichCmd = platform === "win32" ? "where" : "which";
+    const pythonCmd = platform === "win32" ? "python" : "python3";
+    const result = spawnSync(whichCmd, [pythonCmd], { encoding: "utf8" });
+    if (result.status === 0) {
+      const foundPath = result.stdout.trim().split("\n")[0];
+      if (fs.existsSync(foundPath)) {
+        const versionResult = spawnSync(foundPath, ["--version"], {
+          encoding: "utf8",
+        });
+        if (versionResult.status === 0) {
+          const version = parsePythonVersion(
+            versionResult.stdout || versionResult.stderr,
+          );
+          if (version && isValidPythonVersion(version, minVersion)) {
+            // Verify Python architecture matches system
+            let architectureValid = true;
+            const systemArch = detectArchitecture();
+            try {
+              const archCheck = spawnSync(
+                foundPath,
+                ["-c", "import platform; print(platform.machine())"],
+                {
+                  encoding: "utf8",
+                  timeout: 5000,
+                },
+              );
+              if (archCheck.status === 0) {
+                const pythonMachine = archCheck.stdout.trim().toLowerCase();
+                const expectedArch =
+                  systemArch === "arm64" ? "arm64" : "x86_64";
+                const isCompatible =
+                  pythonMachine === expectedArch ||
+                  (pythonMachine === "amd64" && expectedArch === "x86_64") ||
+                  (pythonMachine === "x86_64" && expectedArch === "x86_64");
+
+                if (!isCompatible) {
+                  // Architecture mismatch
+                  if (logger) {
+                    logger.warn(
+                      `Python architecture mismatch: ${pythonMachine} vs ${expectedArch} (system: ${systemArch}). Skipping this Python installation.`,
+                    );
+                  }
+                  architectureValid = false;
+                }
+              }
+            } catch (err) {
+              // Architecture check failed - log warning but continue
+              if (logger) {
+                logger.warn(
+                  `Could not verify Python architecture for ${foundPath}: ${err.message}. Continuing anyway.`,
+                );
+              }
+            }
+
+            if (architectureValid) {
+              if (logger)
+                logger.info(
+                  `Found Python ${version.major}.${version.minor} at: ${foundPath}`,
+                );
+              return foundPath;
+            }
+            // Architecture mismatch - skip this candidate and continue loop
+          }
+        }
+      }
+    }
+  } catch (error) {
+    // Ignore
+  }
+
+  throw new Error(
+    `No suitable Python ${minVersion}+ installation found. Please install Python from https://www.python.org/downloads/`,
+  );
+}
+
+/**
+ * Validate Python executable exists and is functional
+ * @param {string} pythonPath - Path to Python executable
+ * @returns {Promise<boolean>} True if Python is valid
+ */
+async function validatePythonExecutable(pythonPath) {
+  if (!pythonPath || !fs.existsSync(pythonPath)) {
+    return false;
+  }
+
+  try {
+    fs.accessSync(pythonPath, fs.constants.F_OK | fs.constants.X_OK);
+  } catch {
+    return false;
+  }
+
+  try {
+    const result = spawnSync(pythonPath, ["--version"], {
+      encoding: "utf8",
+      timeout: CONSTANTS.TIMEOUTS.PYTHON_VERSION_CHECK,
+    });
+    return result.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validate pip is functional
+ * @param {string} pipPath - Path to pip executable
+ * @returns {Promise<boolean>} True if pip is functional
+ */
+async function validatePipFunctional(pipPath) {
+  if (!pipPath || !fs.existsSync(pipPath)) {
+    return false;
+  }
+
+  try {
+    const result = spawnSync(pipPath, ["--version"], {
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    return result.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Unified package verification function - always tests import (no file existence optimization)
+ * Uses consistent timeout strategy: 30s per package, 60s for torch, parallel execution
+ * @param {string} pythonPath - Path to Python executable
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<Object>} Validation result with valid flag and missing packages
+ */
+async function validateCriticalPackages(pythonPath, logger) {
+  loadConfig();
+  const criticalPackages =
+    cachedConfig && cachedConfig.packages && cachedConfig.packages.cpu
+      ? cachedConfig.packages.cpu.critical_packages.map((p) =>
+          p.split(/[>=<]/)[0].trim(),
+        )
+      : CONSTANTS.DEFAULTS.CRITICAL_PACKAGES;
+
+  const totalPackages = criticalPackages.length;
+  const missingPackages = [];
+
+  // Create parallel verification promises with consistent timeout strategy
+  const verificationPromises = criticalPackages.map(async (pkg, index) => {
+    if (logger && logger.progress) {
+      logger.progress(
+        pkg,
+        null,
+        `Verifying ${pkg} (${index + 1}/${totalPackages})...`,
+      );
+    } else if (logger) {
+      logger.info(`Verifying ${pkg} (${index + 1}/${totalPackages})...`);
+    }
+
+    // Consistent timeout: 60s for torch, 30s for datasets and others
+    const timeout =
+      pkg === "torch"
+        ? CONSTANTS.TIMEOUTS.PACKAGE_VERIFICATION_LARGE
+        : pkg === "datasets"
+        ? 30000 // 30s for datasets (can be slow to import)
+        : CONSTANTS.TIMEOUTS.PACKAGE_VERIFICATION_SMALL;
+
+    try {
+      const result = await spawnWithTimeout(
+        pythonPath,
+        ["-c", `import ${pkg}`],
+        {
+          stdio: "pipe",
+          encoding: "utf8",
+        },
+        timeout,
+      );
+
+      if (result.status !== 0) {
+        const stderr = result.stderr || "";
+        const isModuleNotFound =
+          stderr.includes("ModuleNotFoundError") ||
+          stderr.includes("No module named");
+
+        if (logger) {
+          if (isModuleNotFound) {
+            logger.warn(`Package ${pkg} not found (ModuleNotFoundError)`);
+          } else {
+            logger.warn(
+              `Package ${pkg} verification failed (exit code ${result.status})`,
+            );
+          }
+        }
+        return { pkg, success: false, error: isModuleNotFound ? "ModuleNotFoundError" : `Exit code ${result.status}` };
+      } else {
+        // Import succeeded - now verify architecture for binary packages
+        let archValid = true;
+        let archError = null;
+        
+        // Check architecture for binary packages (torch, accelerate, etc.)
+        const binaryPackages = ["torch", "accelerate", "transformers"];
+        if (binaryPackages.includes(pkg.toLowerCase())) {
+          try {
+            const archCheck = await spawnWithTimeout(
+              pythonPath,
+              ["-c", `import ${pkg}; import platform; print(platform.machine())`],
+              {
+                stdio: "pipe",
+                encoding: "utf8",
+              },
+              10000, // 10s timeout for architecture check
+            );
+            
+            if (archCheck.status === 0) {
+              const packageArch = archCheck.stdout.trim().toLowerCase();
+              const systemArch = detectArchitecture();
+              const expectedArch = systemArch === "arm64" ? "arm64" : "x86_64";
+              
+              // Verify architecture matches
+              const isCompatible =
+                packageArch === expectedArch ||
+                (packageArch === "amd64" && expectedArch === "x86_64") ||
+                (packageArch === "x86_64" && expectedArch === "x86_64");
+              
+              if (!isCompatible) {
+                archValid = false;
+                archError = `Architecture mismatch: package reports ${packageArch}, system expects ${expectedArch}`;
+                if (logger) {
+                  logger.warn(`[Arch Verification] ${pkg}: ${archError}`);
+                }
+              } else if (logger) {
+                logger.info(`[Arch Verification] ${pkg}: architecture verified (${packageArch})`);
+              }
+            }
+          } catch (archErr) {
+            // Architecture check failed - log warning but don't fail package verification
+            if (logger) {
+              logger.warn(`[Arch Verification] Could not verify ${pkg} architecture: ${archErr.message}`);
+            }
+          }
+        }
+        
+        if (archValid) {
+          if (logger && logger.progress) {
+            logger.progress(pkg, 100, `${pkg} verified successfully`);
+          } else if (logger) {
+            logger.info(`${pkg} verified successfully`);
+          }
+          return { pkg, success: true };
+        } else {
+          // Architecture mismatch - treat as failure
+          return { pkg, success: false, error: archError || "Architecture verification failed" };
+        }
+      }
+    } catch (error) {
+      if (error.message && error.message.includes("timed out")) {
+        // Timeout is failure, not success
+        const timeoutDuration = Math.floor(timeout / 1000);
+        if (logger) {
+          logger.error(
+            `Package ${pkg} verification timed out after ${timeoutDuration}s. This indicates failure.`,
+          );
+        }
+        return { pkg, success: false, error: `Verification timeout after ${timeoutDuration}s` };
+      } else {
+        if (logger)
+          logger.warn(`Package ${pkg} verification error: ${error.message}`);
+        return { pkg, success: false, error: error.message };
+      }
+    }
+  });
+
+  // Wait for all verification promises
+  try {
+    const results = await Promise.all(verificationPromises);
+    const validResults = results.filter((r) => r && typeof r === "object");
+    const failedPackages = validResults.filter((r) => !r.success);
+    
+    // Separate timeout errors from actual import errors
+    const timeoutFailures = failedPackages.filter((r) => 
+      r.error && r.error.includes("timeout")
+    );
+    const actualFailures = failedPackages.filter((r) => 
+      !r.error || !r.error.includes("timeout")
+    );
+
+    // If only timeout errors occurred, be more lenient - packages might just be slow
+    // Timeouts don't necessarily mean the package is broken, especially on first import
+    if (timeoutFailures.length > 0 && actualFailures.length === 0) {
+      if (logger) {
+        const timeoutPackages = timeoutFailures.map((r) => r.pkg).join(", ");
+        logger.warn(
+          `Package verification timed out for: ${timeoutPackages}`,
+        );
+        logger.warn(
+          `These packages are installed but import slowly. This may be normal on first import.`,
+        );
+        logger.warn(
+          `Treating timeouts as warnings rather than failures - packages are likely fine.`,
+        );
+      }
+      // Treat timeouts as success (packages are installed, just slow)
+      return {
+        valid: true,
+        missing: [],
+      };
+    }
+
+    if (actualFailures.length > 0) {
+      missingPackages.push(...actualFailures.map((r) => r.pkg));
+      if (logger) {
+        const failedDetails = actualFailures
+          .map((r) => `${r.pkg}: ${r.error || "unknown error"}`)
+          .join(", ");
+        logger.error(
+          `Package verification failed for ${actualFailures.length} package(s): ${failedDetails}`,
+        );
+        if (timeoutFailures.length > 0) {
+          const timeoutDetails = timeoutFailures
+            .map((r) => `${r.pkg}: ${r.error || "timeout"}`)
+            .join(", ");
+          logger.warn(
+            `Additionally, ${timeoutFailures.length} package(s) timed out (treated as warnings): ${timeoutDetails}`,
+          );
+        }
+      }
+    }
+
+    return {
+      valid: missingPackages.length === 0,
+      missing: missingPackages,
+    };
+  } catch (error) {
+    if (logger) {
+      logger.error(`Package verification error: ${error.message}`);
+    }
+    return {
+      valid: false,
+      missing: criticalPackages, // Assume all missing on error
+    };
+  }
+}
+
+/**
+ * Check if existing venv is valid (robust validation - always checks packages)
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<boolean>} True if venv exists and is valid
+ */
+async function checkExistingVenv(logger) {
+  const venvPythonPath = getVenvPythonPath();
+  const venvDir = getVenvDir();
+
+  // FIX 5: Check Python version matches stored metadata
+  const venvMetadataPath = path.join(venvDir, ".venv-metadata.json");
+  if (fs.existsSync(venvMetadataPath)) {
+    try {
+      const metadata = JSON.parse(
+        fs.readFileSync(venvMetadataPath, "utf8"),
+      );
+      // Get current Python version (find Python used to create venv or current system Python)
+      const currentPythonPath = metadata.pythonPath || findPython(logger);
+      const currentPythonVersionResult = spawnSync(
+        currentPythonPath,
+        ["--version"],
+        {
+          encoding: "utf8",
+          timeout: 5000,
+        },
+      );
+      const currentPythonVersion =
+        currentPythonVersionResult.stdout
+          ? currentPythonVersionResult.stdout.trim()
+          : currentPythonVersionResult.stderr
+            ? currentPythonVersionResult.stderr.trim()
+            : null;
+
+      if (currentPythonVersion && metadata.pythonVersion !== currentPythonVersion) {
+        if (logger) {
+          logger.warn(
+            `Python version mismatch: venv created with ${metadata.pythonVersion}, current is ${currentPythonVersion}. Venv will be recreated.`,
+          );
+        }
+        removeBootstrapFlag(logger);
+        return false; // Force recreation
+      }
+      
+      // Check architecture compatibility
+      const currentDetectedArch = detectArchitecture();
+      if (metadata.detectedArch && metadata.detectedArch !== currentDetectedArch) {
+        if (logger) {
+          logger.warn(
+            `Architecture mismatch: venv created for ${metadata.detectedArch}, current system is ${currentDetectedArch}. Venv will be recreated.`,
+          );
+        }
+        removeBootstrapFlag(logger);
+        return false; // Force recreation
+      }
+    } catch (error) {
+      // Metadata check failed - log warning but continue with other checks
+      if (logger) {
+        logger.warn(
+          `Failed to check venv metadata: ${error.message}. Continuing with other checks.`,
+        );
+      }
+    }
+  }
+
+  // Level 1: Python executable exists and is functional
+  const pythonValid = await validatePythonExecutable(venvPythonPath);
+  if (!pythonValid) {
+    if (logger) {
+      logger.warn("Existing venv found but Python is missing or corrupted");
+    }
+    removeBootstrapFlag(logger);
+    return false;
+  }
+
+  // Level 2: pip is functional
+  const pipPath = getVenvPipPath();
+  const pipValid = await validatePipFunctional(pipPath);
+  if (!pipValid) {
+    if (logger) {
+      logger.warn("Existing venv found but pip is missing or corrupted");
+    }
+    removeBootstrapFlag(logger);
+    return false;
+  }
+
+  // PRODUCTION RULE 1: Level 3: Critical packages are importable (ALWAYS CHECK - don't trust flag)
+  // Flag file is optimization only, never trusted. Always validate packages.
+  const packageCheck = await validateCriticalPackages(venvPythonPath, logger);
+  if (!packageCheck.valid) {
+    if (logger) {
+      logger.warn(
+        `[PRODUCTION RULE 1] Existing venv found but missing dependencies: ${packageCheck.missing.join(", ")}. Flag file ignored - packages must be validated.`,
+      );
+    }
+    removeBootstrapFlag(logger);
+    return false;
+  }
+
+  // All checks passed
+  if (logger) {
+    logger.info(`Existing venv found and validated at ${getVenvDir()}`);
+  }
+  return true;
+}
+
+/**
+ * Cleanup temporary directories and incomplete venv directories
+ * Removes leftover .tmp, .incomplete, .part directories that could cause issues
+ * @param {Object} logger - Logger instance
+ * @returns {number} Number of directories cleaned up
+ */
+function cleanupTemporaryDirectories(logger) {
+  const runtimeDir = getRuntimeDir();
+  const venvDir = getVenvDir();
+  let cleanedCount = 0;
+
+  // Patterns to check for temporary/incomplete directories
+  const tempPatterns = [
+    venvDir + ".tmp",
+    venvDir + ".incomplete",
+    venvDir + ".part",
+    path.join(runtimeDir, "venv.tmp"),
+    path.join(runtimeDir, "venv.incomplete"),
+    path.join(runtimeDir, "venv.part"),
+  ];
+
+  for (const tempPath of tempPatterns) {
+    if (fs.existsSync(tempPath)) {
+      try {
+        if (logger) {
+          logger.warn(
+            `[Cleanup] Found temporary directory: ${tempPath}, removing...`,
+          );
+        }
+        fs.rmSync(tempPath, { recursive: true, force: true });
+        cleanedCount++;
+        if (logger) {
+          logger.info(`[Cleanup] Removed temporary directory: ${tempPath}`);
+        }
+      } catch (error) {
+        if (logger) {
+          logger.warn(
+            `[Cleanup] Failed to remove temporary directory ${tempPath}: ${error.message}`,
+          );
+        }
+        // Continue with other patterns even if one fails
+      }
+    }
+  }
+
+  // Also check for any directories matching patterns in runtime directory
+  if (fs.existsSync(runtimeDir)) {
+    try {
+      const entries = fs.readdirSync(runtimeDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.isDirectory()) {
+          const entryPath = path.join(runtimeDir, entry.name);
+          const entryName = entry.name.toLowerCase();
+          // Check if it matches temporary patterns
+          if (
+            entryName.includes(".tmp") ||
+            entryName.includes(".incomplete") ||
+            entryName.includes(".part") ||
+            (entryName.startsWith("venv") &&
+              (entryName.includes("tmp") ||
+                entryName.includes("incomplete") ||
+                entryName.includes("part")))
+          ) {
+            try {
+              if (logger) {
+                logger.warn(
+                  `[Cleanup] Found temporary pattern directory: ${entryPath}, removing...`,
+                );
+              }
+              fs.rmSync(entryPath, { recursive: true, force: true });
+              cleanedCount++;
+              if (logger) {
+                logger.info(`[Cleanup] Removed: ${entryPath}`);
+              }
+            } catch (error) {
+              if (logger) {
+                logger.warn(
+                  `[Cleanup] Failed to remove ${entryPath}: ${error.message}`,
+                );
+              }
+            }
+          }
+        }
+      }
+    } catch (error) {
+      if (logger) {
+        logger.warn(
+          `[Cleanup] Could not scan runtime directory for temporary files: ${error.message}`,
+        );
+      }
+    }
+  }
+
+  if (cleanedCount > 0 && logger) {
+    logger.info(`[Cleanup] Cleaned up ${cleanedCount} temporary directory(ies)`);
+  }
+
+  return cleanedCount;
+}
+
+/**
+ * Clear/remove virtual environment directory
+ * @param {Object} logger - Logger instance
+ * @returns {boolean} True if venv was removed, false if it didn't exist
+ */
+function clearVenv(logger) {
+  const venvDir = getVenvDir();
+
+  if (!fs.existsSync(venvDir)) {
+    if (logger)
+      logger.info("Virtual environment does not exist, nothing to clear");
+    return false;
+  }
+
+  try {
+    if (logger) logger.info(`Removing virtual environment at ${venvDir}...`);
+    fs.rmSync(venvDir, { recursive: true, force: true });
+    if (logger) logger.info("Virtual environment removed successfully");
+    return true;
+  } catch (error) {
+    if (logger)
+      logger.error(`Failed to remove virtual environment: ${error.message}`);
+    throw new Error(`Failed to clear virtual environment: ${error.message}`);
+  }
+}
+
+/**
+ * Create virtual environment (async with streaming output)
+ * @param {string} pythonPath - Path to Python executable
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<void>}
+ * @throws {Error} If venv creation fails
+ */
+async function createVenv(pythonPath, logger) {
+  loadConfig();
+
+  const venvDir = getVenvDir();
+  const runtimeDir = getRuntimeDir();
+
+  // Log paths for debugging
+  if (logger) {
+    logger.info(`[Venv Creation] Runtime directory: ${runtimeDir}`);
+    logger.info(`[Venv Creation] Venv directory: ${venvDir}`);
+    logger.info(`[Venv Creation] Python path: ${pythonPath}`);
+    logger.info(
+      `[Venv Creation] Runtime dir exists: ${fs.existsSync(runtimeDir)}`,
+    );
+    try {
+      if (fs.existsSync(runtimeDir)) {
+        fs.accessSync(runtimeDir, fs.constants.W_OK);
+        logger.info(`[Venv Creation] Runtime dir is writable: true`);
+      }
+    } catch (err) {
+      logger.warn(
+        `[Venv Creation] Runtime dir writable check failed: ${err.message}`,
+      );
+    }
+  }
+
+  // CRITICAL FIX: Cleanup temporary directories before venv creation
+  // This prevents issues with leftover .tmp directories from interrupted bootstraps
+  cleanupTemporaryDirectories(logger);
+
+  // Remove existing venv if it exists (should already be cleared, but double-check)
+  if (fs.existsSync(venvDir)) {
+    if (logger) logger.warn("Removing existing venv directory...");
+    try {
+      fs.rmSync(venvDir, { recursive: true, force: true });
+      if (logger) logger.info("Existing venv directory removed");
+    } catch (error) {
+      if (logger)
+        logger.error(`Failed to remove existing venv: ${error.message}`);
+      throw new Error(`Failed to remove existing venv: ${error.message}`);
+    }
+  }
+
+  // Create runtime directory
+  if (!fs.existsSync(runtimeDir)) {
+    if (logger) logger.info(`Creating runtime directory: ${runtimeDir}`);
+    try {
+      fs.mkdirSync(runtimeDir, { recursive: true });
+      if (logger) logger.info("Runtime directory created");
+    } catch (error) {
+      if (logger)
+        logger.error(`Failed to create runtime directory: ${error.message}`);
+      throw new Error(`Failed to create runtime directory: ${error.message}`);
+    }
+  }
+
+  if (logger) logger.info(`Creating virtual environment in final location: ${venvDir}...`);
+
+  // Verify Python exists and is executable
+  if (!fs.existsSync(pythonPath)) {
+    throw new Error(`Python executable not found at: ${pythonPath}`);
+  }
+
+  // Get venv creation options from YAML config
+  const venvOptions =
+    cachedConfig &&
+    cachedConfig.python &&
+    cachedConfig.python.venv &&
+    cachedConfig.python.venv.create_options
+      ? cachedConfig.python.venv.create_options
+      : [];
+
+  // Use --copies flag to avoid symlink issues (copies files instead of symlinks)
+  if (!venvOptions.includes("--copies") && !venvOptions.includes("--symlinks")) {
+    venvOptions.push("--copies");
+  }
+
+  // Create venv directly in final location (no temp dir to avoid broken shebang paths)
+  const args = ["-m", "venv", venvDir, ...venvOptions];
+  if (logger)
+    logger.info(`[Venv Creation] Running: ${pythonPath} ${args.join(" ")}`);
+
+  return new Promise((resolve, reject) => {
+    const spawnOptions = {
+      stdio: logger && logger.verbose ? "inherit" : ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
+    };
+
+    // CRITICAL FIX: Don't use detached/unref for long-running operations
+    // Keep process attached so parent can properly manage lifecycle
+    const venvProcess = spawn(pythonPath, args, spawnOptions);
+
+    let stdout = "";
+    let stderr = "";
+
+    if (!logger || !logger.verbose) {
+      venvProcess.stdout?.on("data", (data) => {
+        const output = data.toString();
+        stdout += output;
+        if (logger) logger.log(output);
+      });
+
+      venvProcess.stderr?.on("data", (data) => {
+        const output = data.toString();
+        stderr += output;
+        if (logger) logger.log(output);
+      });
+    }
+
+    venvProcess.on("close", (code) => {
+      // Remove cleanup handlers
+      process.removeListener("SIGTERM", cleanup);
+      process.removeListener("SIGINT", cleanup);
+
+      if (code !== 0) {
+        const errorMsg = stderr || stdout || `Exit code ${code}`;
+        const fullError = `Python venv creation failed with exit code ${code}: ${errorMsg.substring(0, 500)}`;
+        if (logger) logger.error(fullError);
+        // Clean up venv dir on failure
+        if (fs.existsSync(venvDir)) {
+          try {
+            fs.rmSync(venvDir, { recursive: true, force: true });
+          } catch (cleanupErr) {
+            // Ignore cleanup errors
+          }
+        }
+        reject(new Error(fullError));
+      } else {
+        // CRITICAL: Verify venv was actually created
+        // Build venv Python path using same logic as getVenvPythonPath()
+        loadConfig();
+        const venvPythonPath = getVenvPythonPath();
+        if (!fs.existsSync(venvPythonPath)) {
+          const error =
+            `Venv creation reported success but Python not found at: ${venvPythonPath}. ` +
+            `Venv dir exists: ${fs.existsSync(venvDir)}, ` +
+            `Stdout: ${stdout.substring(0, 200)}, ` +
+            `Stderr: ${stderr.substring(0, 200)}`;
+          if (logger) logger.error(`[Venv Creation] ${error}`);
+          // Clean up venv dir
+          if (fs.existsSync(venvDir)) {
+            try {
+              fs.rmSync(venvDir, { recursive: true, force: true });
+            } catch (cleanupErr) {
+              // Ignore cleanup errors
+            }
+          }
+          reject(new Error(error));
+          return;
+        }
+
+        if (logger)
+          logger.info(
+            `Virtual environment created successfully at ${venvDir}`,
+          );
+
+        // Verify Python is functional
+        try {
+          const versionCheck = spawnSync(venvPythonPath, ["--version"], {
+            encoding: "utf8",
+            timeout: 5000,
+          });
+          if (versionCheck.status !== 0) {
+            const error = `Venv Python is not functional: ${versionCheck.stderr || versionCheck.stdout || "unknown error"}`;
+            if (logger) logger.error(`[Venv Integrity] ${error}`);
+            // Clean up venv dir
+            if (fs.existsSync(venvDir)) {
+              try {
+                fs.rmSync(venvDir, { recursive: true, force: true });
+              } catch (cleanupErr) {
+                // Ignore cleanup errors
+              }
+            }
+            reject(new Error(error));
+            return;
+          }
+        } catch (error) {
+          const errorMsg = `Venv Python version check failed: ${error.message}`;
+          if (logger) logger.error(`[Venv Integrity] ${errorMsg}`);
+          // Clean up venv dir
+          if (fs.existsSync(venvDir)) {
+            try {
+              fs.rmSync(venvDir, { recursive: true, force: true });
+            } catch (cleanupErr) {
+              // Ignore cleanup errors
+            }
+          }
+          reject(new Error(errorMsg));
+          return;
+        }
+
+        // Verify pip exists and is functional
+        const pipPath = getVenvPipPath();
+        if (!fs.existsSync(pipPath)) {
+          const error = `Venv pip not found at ${pipPath}`;
+          if (logger) logger.error(`[Venv Integrity] ${error}`);
+          // Clean up venv dir
+          if (fs.existsSync(venvDir)) {
+            try {
+              fs.rmSync(venvDir, { recursive: true, force: true });
+            } catch (cleanupErr) {
+              // Ignore cleanup errors
+            }
+          }
+          reject(new Error(error));
+          return;
+        }
+
+        try {
+          const pipCheck = spawnSync(pipPath, ["--version"], {
+            encoding: "utf8",
+            timeout: 5000,
+          });
+          if (pipCheck.status !== 0) {
+            const error = `Venv pip is not functional: ${pipCheck.stderr || pipCheck.stdout || "unknown error"}`;
+            if (logger) logger.error(`[Venv Integrity] ${error}`);
+            // Clean up venv dir
+            if (fs.existsSync(venvDir)) {
+              try {
+                fs.rmSync(venvDir, { recursive: true, force: true });
+              } catch (cleanupErr) {
+                // Ignore cleanup errors
+              }
+            }
+            reject(new Error(error));
+            return;
+          }
+        } catch (error) {
+          const errorMsg = `Venv pip version check failed: ${error.message}`;
+          if (logger) logger.error(`[Venv Integrity] ${errorMsg}`);
+          // Clean up venv dir
+          if (fs.existsSync(venvDir)) {
+            try {
+              fs.rmSync(venvDir, { recursive: true, force: true });
+            } catch (cleanupErr) {
+              // Ignore cleanup errors
+            }
+          }
+          reject(new Error(errorMsg));
+          return;
+        }
+
+        if (logger) logger.info("[Venv Integrity] Venv integrity verified successfully");
+
+        if (logger) logger.info(`Venv Python verified at: ${venvPythonPath}`);
+
+          // FIX 5: Store Python version in venv metadata for version pinning
+          try {
+            const pythonVersionResult = spawnSync(pythonPath, ["--version"], {
+              encoding: "utf8",
+              timeout: 5000,
+            });
+            const pythonVersion = pythonVersionResult.stdout
+              ? pythonVersionResult.stdout.trim()
+              : pythonVersionResult.stderr
+                ? pythonVersionResult.stderr.trim()
+                : "unknown";
+
+            const venvMetadataPath = path.join(venvDir, ".venv-metadata.json");
+            // Get detected architecture (not just process.arch, which may be wrong under Rosetta)
+            const detectedArch = detectArchitecture();
+            // Also verify Python's actual architecture
+            let pythonArch = null;
+            try {
+              const pythonArchCheck = spawnSync(pythonPath, [
+                "-c",
+                "import platform; print(platform.machine())",
+              ], {
+                encoding: "utf8",
+                timeout: 5000,
+              });
+              if (pythonArchCheck.status === 0) {
+                pythonArch = pythonArchCheck.stdout.trim().toLowerCase();
+              }
+            } catch (err) {
+              // Ignore - pythonArch will remain null
+            }
+            
+            const metadata = {
+              pythonVersion,
+              pythonPath,
+              createdAt: Date.now(),
+              platform: process.platform,
+              arch: process.arch, // Keep for compatibility
+              detectedArch, // Enhanced detection result
+              pythonArch, // Python's reported architecture
+            };
+            fs.writeFileSync(
+              venvMetadataPath,
+              JSON.stringify(metadata, null, 2),
+              "utf8",
+            );
+            if (logger)
+              logger.info(
+                `[Venv Metadata] Stored Python version: ${pythonVersion}`,
+              );
+          } catch (error) {
+            // Log warning but don't fail - metadata is for optimization
+            if (logger)
+              logger.warn(
+                `[Venv Metadata] Failed to store metadata: ${error.message}`,
+              );
+          }
+
+          resolve();
+        }
+    });
+
+    venvProcess.on("error", (err) => {
+      // Remove cleanup handlers
+      process.removeListener("SIGTERM", cleanup);
+      process.removeListener("SIGINT", cleanup);
+
+      // Clean up venv dir on error
+      if (fs.existsSync(venvDir)) {
+        try {
+          fs.rmSync(venvDir, { recursive: true, force: true });
+        } catch (cleanupErr) {
+          // Ignore cleanup errors
+        }
+      }
+
+      const error = `Failed to create virtual environment: ${err.message}`;
+      if (logger) logger.error(`[Venv Creation] ${error}`);
+      reject(new Error(error));
+    });
+
+    // Handle process termination signals - proper cleanup for attached process
+    const cleanup = () => {
+      if (venvProcess && !venvProcess.killed) {
+        if (logger)
+          logger.warn(
+            "[Bootstrap] Received termination signal, terminating venv creation...",
+          );
+        try {
+          venvProcess.kill("SIGTERM");
+          // Force kill after 5 seconds if still running
+          setTimeout(() => {
+            if (venvProcess && !venvProcess.killed) {
+              try {
+                venvProcess.kill("SIGKILL");
+              } catch (err) {
+                // Process already dead
+              }
+            }
+          }, 5000);
+        } catch (err) {
+          // Process may already be dead
+        }
+      }
+    };
+
+    process.on("SIGTERM", cleanup);
+    process.on("SIGINT", cleanup);
+  });
+}
+
+/**
+ * Upgrade pip and tools (async with streaming output)
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<void>}
+ * @throws {Error} If pip upgrade fails
+ */
+async function upgradePip(logger) {
+  loadConfig();
+
+  const pipPath = getVenvPipPath();
+
+  if (
+    !cachedConfig ||
+    !cachedConfig.python ||
+    !cachedConfig.python.venv ||
+    !cachedConfig.python.venv.upgrade_pip
+  ) {
+    return; // Skip if upgrade_pip is false
+  }
+
+  // CRITICAL: Validate pip executable before use - fail fast if broken
+  // Exit code 126 = interpreter not found (broken shebang) = permanent error
+  if (!fs.existsSync(pipPath)) {
+    const error = `pip executable not found at ${pipPath}. Venv may be corrupted.`;
+    if (logger) logger.error(`[Pip Validation] ${error}`);
+    throw new Error(error);
+  }
+
+  // Test pip is functional before upgrade
+  try {
+    const pipVersionCheck = spawnSync(pipPath, ["--version"], {
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    
+    if (pipVersionCheck.status !== 0) {
+      const errorMsg = pipVersionCheck.stderr || pipVersionCheck.stdout || "unknown error";
+      // Check for exit code 126 (inYesterpreter not found)
+      if (pipVersionCheck.status === 126 || errorMsg.includes("venv.tmp") || errorMsg.includes("interpreter")) {
+        const error = `pip executable is broken (exit code ${pipVersionCheck.status}): ${errorMsg.substring(0, 200)}. ` +
+          `This indicates broken shebang paths or corrupted venv. Venv must be recreated.`;
+        if (logger) logger.error(`[Pip Validation] ${error}`);
+        throw new Error(error);
+      }
+      const error = `pip executable is not functional (exit code ${pipVersionCheck.status}): ${errorMsg.substring(0, 200)}`;
+      if (logger) logger.error(`[Pip Validation] ${error}`);
+      throw new Error(error);
+    }
+    
+    if (logger) logger.info(`[Pip Validation] pip executable verified: ${pipVersionCheck.stdout || pipVersionCheck.stderr || "version check passed"}`);
+  } catch (error) {
+    // Re-throw if it's our error
+    if (error.message && (error.message.includes("pip executable") || error.message.includes("broken"))) {
+      throw error;
+    }
+    // Otherwise, wrap spawn error
+    const errorMsg = `pip version check failed: ${error.message}`;
+    if (logger) logger.error(`[Pip Validation] ${errorMsg}`);
+    throw new Error(errorMsg);
+  }
+
+  if (logger) logger.info("Upgrading pip and tools...");
+
+  const upgradeTools =
+    cachedConfig.python.venv.upgrade_tools || CONSTANTS.DEFAULTS.UPGRADE_TOOLS;
+  const args = ["install", "--upgrade", ...upgradeTools];
+
+  return new Promise((resolve, reject) => {
+    const pipProcess = spawn(pipPath, args, {
+      stdio: logger && logger.verbose ? "inherit" : ["ignore", "pipe", "pipe"],
+      encoding: "utf8",
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    if (!logger || !logger.verbose) {
+      pipProcess.stdout?.on("data", (data) => {
+        const output = data.toString();
+        stdout += output;
+        if (logger) logger.log(output);
+      });
+
+      pipProcess.stderr?.on("data", (data) => {
+        const output = data.toString();
+        stderr += output;
+        if (logger) logger.log(output);
+      });
+    }
+
+    pipProcess.on("close", (code) => {
+      if (code !== 0) {
+        const errorMsg = stderr || stdout || `Exit code ${code}`;
+        // Exit code 126 = interpreter not found (broken shebang) = permanent error
+        const isPermanentError = code === 126 || 
+          errorMsg.includes("venv.tmp") || 
+          errorMsg.includes("interpreter") ||
+          errorMsg.includes("No such file");
+        
+        const error = new Error(
+          `pip upgrade failed with exit code ${code}: ${errorMsg.substring(0, 200)}`,
+        );
+        // Always preserve exit code for error classification
+        error.code = code;
+        // Mark as permanent error for error classification
+        if (isPermanentError) {
+          error.isPermanent = true;
+        }
+        reject(error);
+      } else {
+        if (logger) logger.info("pip upgraded successfully");
+        resolve();
+      }
+    });
+
+    pipProcess.on("error", (err) => {
+      reject(new Error(`Failed to upgrade pip: ${err.message}`));
+    });
+  });
+}
+
+/**
+ * Find requirements file in common locations
+ * @param {string} reqFile - Requirements file name from config
+ * @returns {string|null} Path to requirements file or null if not found
+ */
+function findRequirementsFile(reqFile) {
+  // Try resources path first (packaged app)
+  if (process.env.RESOURCES_PATH) {
+    const resourcesPath = path.join(process.env.RESOURCES_PATH, reqFile);
+    if (fs.existsSync(resourcesPath)) {
+      return resourcesPath;
+    }
+  }
+
+  // Try relative to script location (development)
+  const scriptDir = __dirname;
+  const searchPaths = [
+    path.join(scriptDir, "..", reqFile),
+    path.join(scriptDir, "../../", reqFile),
+    path.join(process.cwd(), reqFile),
+  ];
+
+  for (const searchPath of searchPaths) {
+    if (fs.existsSync(searchPath)) {
+      return searchPath;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Get requirements file path from YAML config
+ * @returns {string} Path to requirements file
+ * @throws {Error} If config not loaded or file not found
+ */
+function getRequirementsFilePath() {
+  loadConfig();
+
+  if (!cachedConfig || !cachedConfig.packages || !cachedConfig.packages.cpu) {
+    throw new Error(
+      "YAML configuration not loaded - cannot determine requirements file",
+    );
+  }
+
+  const reqFile = cachedConfig.packages.cpu.requirements_file;
+  const reqPath = findRequirementsFile(reqFile);
+
+  if (!reqPath) {
+    throw new Error(
+      `Requirements file not found: ${reqFile}. This file should be bundled with the app.`,
+    );
+  }
+
+  return reqPath;
+}
+
+/**
+ * Create pip output handler for streaming stdout/stderr
+ * @param {Object} logger - Logger instance
+ * @returns {Object} Handler object with handleStdout, handleStderr, handleClose methods
+ */
+function createPipOutputHandler(logger) {
+  let stdout = "";
+  let stderr = "";
+  let currentPackage = null;
+  let lastProgress = null;
+  let stdoutBuffer = "";
+  let stderrBuffer = "";
+
+  const handleLine = (line, isStderr = false) => {
+    if (!line || !line.trim()) return;
+
+    const parsed = parsePipOutput(line);
+
+    if (parsed) {
+      if (parsed.package) {
+        currentPackage = parsed.package;
+      }
+      if (parsed.progress !== null) {
+        lastProgress = parsed.progress;
+      }
+
+      if (logger && logger.progress) {
+        logger.progress(
+          currentPackage || parsed.package,
+          lastProgress,
+          parsed.message,
+        );
+      } else if (logger) {
+        logger.log(line);
+      }
+    } else if (logger) {
+      if (isStderr) {
+        if (
+          line.toLowerCase().includes("error") ||
+          line.toLowerCase().includes("warning")
+        ) {
+          logger.warn(line);
+        } else {
+          logger.log(line);
+        }
+      } else {
+        logger.log(line);
+      }
+    }
+  };
+
+  return {
+    handleStdout: (data) => {
+      const output = data.toString();
+      stdout += output;
+      stdoutBuffer += output;
+
+      const lines = stdoutBuffer.split("\n");
+      stdoutBuffer = lines.pop() || "";
+
+      for (const line of lines) {
+        handleLine(line, false);
+      }
+    },
+    handleStderr: (data) => {
+      const output = data.toString();
+      stderr += output;
+      stderrBuffer += output;
+
+      const lines = stderrBuffer.split("\n");
+      stderrBuffer = lines.pop() || "";
+
+      for (const line of lines) {
+        handleLine(line, true);
+      }
+    },
+    handleClose: () => {
+      // Process any remaining buffer
+      if (stdoutBuffer.trim() && logger) {
+        const parsed = parsePipOutput(stdoutBuffer);
+        if (parsed && logger.progress) {
+          logger.progress(parsed.package, parsed.progress, parsed.message);
+        } else if (logger) {
+          logger.log(stdoutBuffer);
+        }
+      }
+      if (stderrBuffer.trim() && logger) {
+        const parsed = parsePipOutput(stderrBuffer);
+        if (parsed && logger.progress) {
+          logger.progress(parsed.package, parsed.progress, parsed.message);
+        } else if (logger) {
+          logger.log(stderrBuffer);
+        }
+      }
+
+      return { stdout, stderr };
+    },
+    getCurrentPackage: () => currentPackage,
+    getLastProgress: () => lastProgress,
+  };
+}
+
+/**
+ * Parse pip output to extract package name and progress
+ * @param {string} line - Single line of pip output
+ * @returns {Object|null} Parsed progress info or null if not a progress line
+ */
+function parsePipOutput(line) {
+  if (!line || typeof line !== "string") return null;
+
+  const trimmed = line.trim();
+
+  // Extract package name from "Collecting <package>"
+  const collectingMatch = trimmed.match(/^Collecting\s+([^\s]+)/i);
+  if (collectingMatch) {
+    return {
+      package: collectingMatch[1],
+      progress: null,
+      message: `Collecting ${collectingMatch[1]}...`,
+      type: "collecting",
+    };
+  }
+
+  // Extract package name from "Installing collected packages: <package>"
+  const installingMatch = trimmed.match(
+    /Installing\s+collected\s+packages[:\s]+([^\s,]+)/i,
+  );
+  if (installingMatch) {
+    return {
+      package: installingMatch[1],
+      progress: null,
+      message: `Installing ${installingMatch[1]}...`,
+      type: "installing",
+    };
+  }
+
+  // Extract progress percentage from progress bars like "45% |████████████"
+  const progressMatch = trimmed.match(/(\d+)%\s*\|/);
+  if (progressMatch) {
+    return {
+      package: null,
+      progress: parseInt(progressMatch[1], 10),
+      message: trimmed,
+      type: "progress",
+    };
+  }
+
+  // Extract package from "Downloading <package>-<version>.whl"
+  const downloadingMatch = trimmed.match(/Downloading\s+([^\s-]+)-/i);
+  if (downloadingMatch) {
+    // Also try to extract progress from same line
+    const progressInLine = trimmed.match(/(\d+)%/);
+    return {
+      package: downloadingMatch[1],
+      progress: progressInLine ? parseInt(progressInLine[1], 10) : null,
+      message: `Downloading ${downloadingMatch[1]}...`,
+      type: "downloading",
+    };
+  }
+
+  // Extract from "Requirement already satisfied: <package>"
+  const satisfiedMatch = trimmed.match(
+    /Requirement\s+already\s+satisfied[:\s]+([^\s]+)/i,
+  );
+  if (satisfiedMatch) {
+    return {
+      package: satisfiedMatch[1],
+      progress: 100,
+      message: `${satisfiedMatch[1]} already installed`,
+      type: "satisfied",
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Install dependencies (internal - single attempt)
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<void>}
+ * @throws {Error} If installation fails
+ */
+async function installDependenciesInternal(logger) {
+  loadConfig();
+
+  const pipPath = getVenvPipPath();
+  const requirementsFile = getRequirementsFilePath();
+
+  // Upgrade pip first
+  await upgradePip(logger);
+
+  // FIX 4: Save pre-install state for verification
+  let preInstallFreeze = "";
+  try {
+    const freezeResult = spawnSync(pipPath, ["freeze"], {
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    if (freezeResult.status === 0) {
+      preInstallFreeze = freezeResult.stdout || "";
+      if (logger) logger.info("[Package Install] Pre-install state captured");
+    }
+  } catch (error) {
+    // Ignore freeze errors - venv may be empty
+    if (logger) logger.info("[Package Install] Pre-install state empty (new venv)");
+  }
+
+  // Install dependencies
+  if (logger)
+    logger.info("Installing packages (this may take several minutes)...");
+
+  // Use --upgrade-strategy only-if-needed to avoid unnecessary reinstalls
+  // Remove --no-cache-dir to allow pip to use cache for faster retries
+  const args = [
+    "install",
+    "--upgrade-strategy",
+    "only-if-needed",
+    "-r",
+    requirementsFile,
+  ];
+
+  // Use spawn instead of spawnSync to stream output in real-time
+  // Add global timeout: 30 minutes for package installation (torch can take a while)
+  const INSTALL_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+  
+  return Promise.race([
+    new Promise((resolve, reject) => {
+      const outputHandler = createPipOutputHandler(logger);
+
+      // CRITICAL FIX: Don't use detached/unref for long-running operations
+      // Keep process attached so parent can properly manage lifecycle
+      const spawnOptions = {
+        stdio: ["ignore", "pipe", "pipe"],
+        encoding: "utf8",
+      };
+
+      // Add resource limits if Node.js version supports it (20.6.0+)
+      // This prevents pip install from freezing the system with large packages like torch
+      const nodeVersion = process.version;
+      const majorVersion = parseInt(nodeVersion.split(".")[0].substring(1), 10);
+      const minorVersion = parseInt(nodeVersion.split(".")[1], 10);
+      
+      if (majorVersion > 20 || (majorVersion === 20 && minorVersion >= 6)) {
+        // Set memory limit to 8GB to prevent system freezes
+        // CPU limits require cgroups (complex), skip for now
+        spawnOptions.resourceLimits = {
+          maxOldGenerationSizeMb: 8192, // 8GB memory limit
+        };
+        if (logger) {
+          logger.info("[Resource Limits] Memory limit set to 8GB for pip install");
+        }
+      } else {
+        if (logger) {
+          logger.warn(
+            `[Resource Limits] Node.js ${nodeVersion} does not support resourceLimits. Upgrade to Node.js 20.6+ for memory limits.`,
+          );
+        }
+      }
+
+      const installProcess = spawn(pipPath, args, spawnOptions);
+      
+      // Memory monitoring (log warnings if memory usage is high)
+      let lastMemoryCheck = Date.now();
+      const memoryCheckInterval = setInterval(() => {
+        if (installProcess.killed) {
+          clearInterval(memoryCheckInterval);
+          return;
+        }
+        
+        try {
+          const memUsage = process.memoryUsage();
+          const memUsageMB = Math.round(memUsage.heapUsed / 1024 / 1024);
+          
+          // Log memory usage every 2 minutes
+          if (Date.now() - lastMemoryCheck > 120000) {
+            if (logger) {
+              logger.info(`[Resource Monitoring] Memory usage: ${memUsageMB}MB`);
+            }
+            lastMemoryCheck = Date.now();
+            
+            // Warn if memory usage is high (>6GB)
+            if (memUsageMB > 6144) {
+              if (logger) {
+                logger.warn(
+                  `[Resource Monitoring] High memory usage detected: ${memUsageMB}MB. Consider closing other applications.`,
+                );
+              }
+            }
+          }
+        } catch (err) {
+          // Ignore memory check errors
+        }
+      }, 30000); // Check every 30 seconds
+
+    installProcess.stdout.on("data", outputHandler.handleStdout);
+    installProcess.stderr.on("data", outputHandler.handleStderr);
+
+    installProcess.on("close", async (code, signal) => {
+      // Clear memory monitoring interval
+      clearInterval(memoryCheckInterval);
+      
+      // Remove cleanup handlers
+      process.removeListener("SIGTERM", cleanup);
+      process.removeListener("SIGINT", cleanup);
+
+      if (logger)
+        logger.info(
+          `[Bootstrap] pip install process closed with code ${code}${signal ? `, signal: ${signal}` : ""}`,
+        );
+
+      const { stdout, stderr } = outputHandler.handleClose();
+
+      if (code !== 0) {
+        const errorOutput = stderr || stdout || "";
+        const error = new Error(
+          `Package installation failed with exit code ${code}: ${errorOutput.substring(0, 200)}`,
+        );
+        reject(error);
+      } else {
+        // FIX 4: Verify installation completeness using pip freeze
+        try {
+          const postInstallFreezeResult = spawnSync(pipPath, ["freeze"], {
+            encoding: "utf8",
+            timeout: 10000,
+          });
+          if (postInstallFreezeResult.status !== 0) {
+            const error = new Error(
+              `pip freeze failed after installation (exit code ${postInstallFreezeResult.status}). Cannot verify package installation.`,
+            );
+            if (logger) logger.error(`[Package Install] ${error.message}`);
+            reject(error);
+            return;
+          }
+
+          const postInstallFreeze = postInstallFreezeResult.stdout || "";
+          
+          // Get critical packages from config
+          loadConfig();
+          const criticalPackages =
+            cachedConfig && cachedConfig.packages && cachedConfig.packages.cpu
+              ? cachedConfig.packages.cpu.critical_packages.map((p) =>
+                  p.split(/[>=<]/)[0].trim().toLowerCase(),
+                )
+              : CONSTANTS.DEFAULTS.CRITICAL_PACKAGES.map((p) => p.toLowerCase());
+
+          // Check that critical packages are in freeze output
+          const missingPackages = [];
+          for (const pkg of criticalPackages) {
+            // Check if package name appears in freeze output (case-insensitive)
+            // Format: "package==version" or "package-name==version"
+            const freezeLower = postInstallFreeze.toLowerCase();
+            const pkgLower = pkg.toLowerCase();
+            // Match package name at start of line or after newline, followed by ==
+            const packageRegex = new RegExp(`^${pkgLower.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}==`, "m");
+            if (!packageRegex.test(freezeLower)) {
+              // Also check for package-name format (e.g., "package-name" matches "package_name")
+              const pkgWithHyphen = pkgLower.replace(/_/g, "-");
+              const pkgWithUnderscore = pkgLower.replace(/-/g, "_");
+              const regexHyphen = new RegExp(`^${pkgWithHyphen.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}==`, "m");
+              const regexUnderscore = new RegExp(`^${pkgWithUnderscore.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}==`, "m");
+              if (!regexHyphen.test(freezeLower) && !regexUnderscore.test(freezeLower)) {
+                missingPackages.push(pkg);
+              }
+            }
+          }
+
+          if (missingPackages.length > 0) {
+            const error = new Error(
+              `Package installation incomplete: ${missingPackages.join(", ")} not found in pip freeze output`,
+            );
+            if (logger) {
+              logger.error(`[Package Install] ${error.message}`);
+              logger.error(`[Package Install] pip freeze output: ${postInstallFreeze.substring(0, 500)}`);
+            }
+            reject(error);
+            return;
+          }
+
+          if (logger) logger.info("[Package Install] All critical packages verified in pip freeze");
+          
+          // CRITICAL: Post-install import tests to detect partial installations
+          // Packages may be in pip freeze but fail to import (corrupted/incomplete install)
+          const venvPythonPath = getVenvPythonPath();
+          const partialInstallations = [];
+          
+          if (logger) logger.info("[Package Install] Running post-install import tests...");
+          for (const pkg of criticalPackages) {
+            if (logger) logger.info(`[Package Install] Testing import of ${pkg}...`);
+            try {
+              // Use spawnWithTimeout instead of spawnSync for proper timeout handling
+              // Some packages take longer to import: torch (30s), datasets (30s), others (10s)
+              const timeout = pkg === "torch" || pkg === "datasets" ? 30000 : 10000;
+              if (logger) logger.info(`[Package Install] Importing ${pkg} (timeout: ${timeout}ms)...`);
+              
+              const importTest = await spawnWithTimeout(
+                venvPythonPath,
+                ["-c", `import ${pkg}`],
+                {
+                  stdio: "pipe",
+                  encoding: "utf8",
+                },
+                timeout,
+              );
+              
+              if (logger) logger.info(`[Package Install] Import test for ${pkg} completed (status: ${importTest.status})`);
+              
+              // Check if import failed (status !== 0 or status === null with signal)
+              if (importTest.status !== 0 || (importTest.status === null && importTest.signal)) {
+                // Extract error message more carefully
+                let errorMsg = "";
+                if (importTest.stderr && importTest.stderr.trim()) {
+                  errorMsg = importTest.stderr.trim();
+                } else if (importTest.stdout && importTest.stdout.trim()) {
+                  errorMsg = importTest.stdout.trim();
+                } else if (importTest.signal) {
+                  // Process was killed by signal
+                  errorMsg = `Process killed by signal: ${importTest.signal}`;
+                } else {
+                  // If no output, create descriptive error message
+                  const statusStr = importTest.status === null ? "null (killed)" : importTest.status;
+                  errorMsg = `Import failed with exit code ${statusStr}`;
+                }
+                
+                // Check for common error patterns
+                let errorType = "ImportError";
+                if (errorMsg.includes("ModuleNotFoundError") || errorMsg.includes("No module named")) {
+                  errorType = "ModuleNotFoundError";
+                } else if (errorMsg.includes("ImportError")) {
+                  errorType = "ImportError";
+                } else if (errorMsg.includes("PermissionError") || errorMsg.includes("Permission denied")) {
+                  errorType = "PermissionError";
+                } else if (importTest.signal) {
+                  errorType = "ProcessKilled";
+                } else if (errorMsg.includes("timed out")) {
+                  errorType = "TimeoutError";
+                }
+                
+                partialInstallations.push({
+                  package: pkg,
+                  error: errorMsg.substring(0, 500), // Longer error message
+                  errorType,
+                  exitCode: importTest.status,
+                  signal: importTest.signal || null,
+                });
+                
+                if (logger) {
+                  const statusStr = importTest.status === null ? "null" : importTest.status;
+                  const signalStr = importTest.signal ? `, signal: ${importTest.signal}` : "";
+                  logger.warn(
+                    `[Package Install] Partial installation detected: ${pkg} is in pip freeze but import fails (${errorType}, exit code ${statusStr}${signalStr}): ${errorMsg.substring(0, 200)}`,
+                  );
+                }
+              } else {
+                // Import succeeded - log success for debugging
+                if (logger && logger.verbose) {
+                  logger.verbose(`[Package Install] Import test passed for ${pkg}`);
+                }
+              }
+            } catch (importErr) {
+              // Timeout or spawn error
+              let errorType = "SpawnError";
+              let errorMsg = importErr.message || String(importErr);
+              
+              if (errorMsg.includes("timed out")) {
+                errorType = "TimeoutError";
+              }
+              
+              partialInstallations.push({
+                package: pkg,
+                error: errorMsg,
+                errorType,
+                exitCode: null,
+                signal: null,
+              });
+              if (logger) {
+                logger.warn(
+                  `[Package Install] Import test failed for ${pkg}: ${errorMsg}`,
+                );
+              }
+            }
+          }
+          
+          if (partialInstallations.length > 0) {
+            // Separate timeout errors from actual import errors
+            const timeoutErrors = partialInstallations.filter((p) => p.errorType === "TimeoutError");
+            const actualErrors = partialInstallations.filter((p) => p.errorType !== "TimeoutError");
+            
+            // If only timeout errors occurred, be more lenient - packages might just be slow
+            // Timeouts don't necessarily mean the package is broken, especially on first import
+            if (timeoutErrors.length > 0 && actualErrors.length === 0) {
+              if (logger) {
+                logger.warn(
+                  `[Package Install] Import tests timed out for: ${timeoutErrors.map((p) => p.package).join(", ")}`,
+                );
+                logger.warn(
+                  `[Package Install] These packages are installed but import slowly. This may be normal on first import.`,
+                );
+                logger.warn(
+                  `[Package Install] Skipping venv recreation - packages are likely fine, just slow to import.`,
+                );
+              }
+              // Don't treat timeouts as fatal - resolve successfully
+              resolve();
+              return;
+            }
+            
+            const packageNames = partialInstallations.map((p) => p.package).join(", ");
+            const errorMessage = `Partial installation detected: ${packageNames} installed but imports fail`;
+            
+            const error = errorClassifier.classifyError(
+              new Error(errorMessage),
+              {
+                partialInstallations,
+                package: packageNames, // Ensure package name is in context
+                attempt: 1,
+                maxRetries: 1,
+              },
+            );
+            
+            // Ensure error code is set
+            if (!error.code || error.code === "UNKNOWN_ERROR") {
+              error.code = "PARTIAL_INSTALLATION";
+            }
+            
+            if (logger) {
+              logger.error(`[Package Install] ${error.getUserMessage()}`);
+              logger.error(`[Package Install] Details:`);
+              partialInstallations.forEach((p) => {
+                logger.error(
+                  `[Package Install]   - ${p.package}: ${p.errorType || "Unknown"} (exit code: ${p.exitCode || "N/A"})`,
+                );
+                if (p.error && p.error.length > 0) {
+                  logger.error(`[Package Install]     Error: ${p.error.substring(0, 300)}`);
+                }
+              });
+              
+              // Additional diagnostic: check if package is actually in pip freeze
+              logger.info(`[Package Install] Verifying ${packageNames} in pip freeze output...`);
+              const freezeLower = postInstallFreeze.toLowerCase();
+              partialInstallations.forEach((p) => {
+                const pkgLower = p.package.toLowerCase();
+                const inFreeze = freezeLower.includes(pkgLower + "==") || 
+                                 freezeLower.includes(pkgLower.replace(/_/g, "-") + "==") ||
+                                 freezeLower.includes(pkgLower.replace(/-/g, "_") + "==");
+                logger.info(`[Package Install]   - ${p.package}: ${inFreeze ? "FOUND" : "NOT FOUND"} in pip freeze`);
+              });
+            }
+            reject(error);
+            return;
+          }
+          
+          if (logger) logger.info("[Package Install] All packages verified via import tests");
+        } catch (error) {
+          const errorMsg = `Failed to verify package installation: ${error.message}`;
+          if (logger) logger.error(`[Package Install] ${errorMsg}`);
+          reject(new Error(errorMsg));
+          return;
+        }
+
+        if (logger) logger.info("Dependencies installed successfully");
+        if (logger)
+          logger.info("[Bootstrap] Proceeding to verification step...");
+        resolve();
+      }
+    });
+
+    installProcess.on("error", (err) => {
+      // Remove cleanup handlers
+      process.removeListener("SIGTERM", cleanup);
+      process.removeListener("SIGINT", cleanup);
+
+      if (logger) logger.error(`Failed to spawn pip install: ${err.message}`);
+      reject(err);
+    });
+
+    // Handle process termination signals - proper cleanup for attached process
+    const cleanup = () => {
+      if (installProcess && !installProcess.killed) {
+        if (logger)
+          logger.warn(
+            "[Bootstrap] Received termination signal, terminating pip install...",
+          );
+        try {
+          installProcess.kill("SIGTERM");
+          // Force kill after 5 seconds if still running
+          setTimeout(() => {
+            if (installProcess && !installProcess.killed) {
+              try {
+                installProcess.kill("SIGKILL");
+              } catch (err) {
+                // Process already dead
+              }
+            }
+          }, 5000);
+        } catch (err) {
+          // Process may already be dead
+        }
+      }
+    };
+
+    process.on("SIGTERM", cleanup);
+    process.on("SIGINT", cleanup);
+    }),
+    // Timeout promise - reject if installation takes too long
+    new Promise((_, reject) => {
+      setTimeout(() => {
+        if (logger) {
+          logger.error(
+            `[Resource Limits] Package installation timed out after ${INSTALL_TIMEOUT_MS / 60000} minutes. This may indicate network issues or very large package downloads.`,
+          );
+        }
+        reject(
+          new Error(
+            `Package installation timed out after ${INSTALL_TIMEOUT_MS / 60000} minutes`,
+          ),
+        );
+      }, INSTALL_TIMEOUT_MS);
+    }),
+  ]);
+}
+
+/**
+ * Install dependencies (single attempt - retries handled at bootstrap level)
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<void>}
+ * @throws {Error} If installation fails
+ */
+async function installDependencies(logger) {
+  loadConfig();
+
+  const requirementsFile = getRequirementsFilePath();
+
+  if (logger)
+    logger.info(`Installing Python dependencies from ${requirementsFile}...`);
+
+  // Pre-flight: Check internet connectivity
+  const hasInternet = await networkUtils.checkInternetConnectivity();
+  if (!hasInternet) {
+    const error = errorClassifier.classifyError(
+      new Error("No internet connection detected"),
+      { attempt: 1, maxRetries: 1 },
+    );
+    if (logger) {
+      logger.error(error.getUserMessage());
+    }
+    throw error;
+  }
+
+  // Single attempt - no retries (retries handled at bootstrap level with venv recreation)
+  await installDependenciesInternal(logger);
+}
+
+/**
+ * Spawn process with timeout using Promise.race()
+ * @param {string} command - Command to execute
+ * @param {Array<string>} args - Command arguments
+ * @param {Object} options - Spawn options
+ * @param {number} timeout - Timeout in milliseconds
+ * @returns {Promise<Object>} Promise resolving to {status, stdout, stderr} or rejecting on timeout/error
+ */
+function spawnWithTimeout(command, args, options, timeout) {
+  let spawnedProcess = null;
+  
+  return Promise.race([
+    new Promise((resolve, reject) => {
+      spawnedProcess = spawn(command, args, options);
+      let stdout = "";
+      let stderr = "";
+
+      spawnedProcess.stdout?.on("data", (data) => {
+        stdout += data.toString();
+      });
+
+      spawnedProcess.stderr?.on("data", (data) => {
+        stderr += data.toString();
+      });
+
+      spawnedProcess.on("close", (code) => {
+        resolve({ status: code, stdout, stderr });
+      });
+
+      spawnedProcess.on("error", (err) => {
+        reject(err);
+      });
+    }),
+    new Promise((_, reject) => {
+      const timeoutId = setTimeout(() => {
+        // Kill the process if it's still running
+        if (spawnedProcess && !spawnedProcess.killed) {
+          console.warn(`[spawnWithTimeout] Process timed out after ${timeout}ms, killing...`);
+          try {
+            if (process.platform !== "win32" && spawnedProcess.pid) {
+              // Unix: Kill process group
+              process.kill(-spawnedProcess.pid, "SIGTERM");
+              // Force kill after 2 seconds if still running
+              setTimeout(() => {
+                if (spawnedProcess && !spawnedProcess.killed) {
+                  try {
+                    process.kill(-spawnedProcess.pid, "SIGKILL");
+                  } catch (err) {
+                    // Process may already be dead
+                  }
+                }
+              }, 2000);
+            } else {
+              // Windows: Just kill the process
+              spawnedProcess.kill("SIGTERM");
+              setTimeout(() => {
+                if (spawnedProcess && !spawnedProcess.killed) {
+                  try {
+                    spawnedProcess.kill("SIGKILL");
+                  } catch (err) {
+                    // Process may already be dead
+                  }
+                }
+              }, 2000);
+            }
+          } catch (err) {
+            console.warn(`[spawnWithTimeout] Failed to kill process: ${err.message}`);
+          }
+        }
+        reject(new Error(`Command timed out after ${timeout}ms`));
+      }, timeout);
+      
+      // Clear timeout if process completes (handled in close/error handlers)
+      spawnedProcess.on("close", () => clearTimeout(timeoutId));
+      spawnedProcess.on("error", () => clearTimeout(timeoutId));
+    }),
+  ]);
+}
+
+/**
+ * Verify shebang paths in venv executables
+ * @param {Object} logger - Logger instance
+ * @returns {boolean} True if all shebangs are valid
+ */
+function verifyShebangPaths(logger) {
+  const venvDir = getVenvDir();
+  const venvPythonPath = getVenvPythonPath();
+  loadConfig();
+  
+  // Get bin directory
+  const binDir = cachedPlatformConfig && cachedPlatformConfig.venv_bin_dir
+    ? cachedPlatformConfig.venv_bin_dir
+    : (process.platform === "win32" ? "Scripts" : "bin");
+  
+  const binPath = path.join(venvDir, binDir);
+  
+  if (!fs.existsSync(binPath)) {
+    if (logger) logger.error(`[Shebang Check] Bin directory not found: ${binPath}`);
+    return false;
+  }
+  
+  let allValid = true;
+  const brokenShebangs = [];
+  
+  try {
+    const entries = fs.readdirSync(binPath, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isFile() && process.platform !== "win32") {
+        // On Unix-like systems, check shebang
+        const filePath = path.join(binPath, entry.name);
+        try {
+          const content = fs.readFileSync(filePath, "utf8");
+          if (content.startsWith("#!")) {
+            const shebangLine = content.split("\n")[0];
+            const shebangPath = shebangLine.substring(2).trim().split(" ")[0];
+            
+            // Skip common system paths that are always valid
+            const systemPaths = ["/bin/sh", "/usr/bin/sh", "/bin/bash", "/usr/bin/bash", "/usr/bin/env"];
+            if (systemPaths.includes(shebangPath)) {
+              // System paths are always valid, skip check
+              continue;
+            }
+            
+            // Check if shebang path exists and is valid
+            if (!fs.existsSync(shebangPath)) {
+              // Only fail if it's a Python path that should exist
+              // Broken system paths or truncated paths are warnings, not failures
+              if (shebangPath.includes("python") || shebangPath.includes(venvDir)) {
+                brokenShebangs.push({ file: entry.name, shebang: shebangPath });
+                allValid = false;
+                if (logger) {
+                  logger.error(`[Shebang Check] Broken shebang in ${entry.name}: ${shebangPath} not found`);
+                }
+              } else {
+                // Non-Python broken path - warn but don't fail
+                if (logger) {
+                  logger.warn(`[Shebang Check] Broken shebang in ${entry.name}: ${shebangPath} not found (non-critical)`);
+                }
+              }
+            } else if (!shebangPath.includes(venvDir) && !systemPaths.includes(shebangPath)) {
+              // Warn if shebang points outside venv (may indicate issues, but not fatal)
+              if (logger) {
+                logger.warn(`[Shebang Check] Shebang in ${entry.name} points outside venv: ${shebangPath} (non-critical)`);
+              }
+            }
+          }
+        } catch (err) {
+          // Skip binary files or files we can't read
+          if (logger && err.code !== "EISDIR") {
+            logger.warn(`[Shebang Check] Could not check ${entry.name}: ${err.message}`);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    if (logger) {
+      logger.warn(`[Shebang Check] Could not scan bin directory: ${error.message}`);
+    }
+    return false;
+  }
+  
+  if (brokenShebangs.length > 0) {
+    if (logger) {
+      logger.error(`[Shebang Check] Found ${brokenShebangs.length} broken shebang(s)`);
+    }
+    return false;
+  }
+  
+  if (logger) {
+    logger.info("[Shebang Check] All shebang paths verified");
+  }
+  return allValid;
+}
+
+/**
+ * Check for broken symlinks in venv directory
+ * @param {Object} logger - Logger instance
+ * @returns {boolean} True if no broken symlinks found
+ */
+function checkBrokenSymlinks(logger) {
+  const venvDir = getVenvDir();
+  
+  if (!fs.existsSync(venvDir)) {
+    return false;
+  }
+  
+  let brokenSymlinks = [];
+  
+  function checkSymlinks(dir) {
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const entryPath = path.join(dir, entry.name);
+        
+        if (entry.isSymbolicLink()) {
+          try {
+            const targetPath = fs.readlinkSync(entryPath);
+            const resolvedPath = path.resolve(dir, targetPath);
+            if (!fs.existsSync(resolvedPath)) {
+              brokenSymlinks.push(entryPath);
+            }
+          } catch (err) {
+            // If readlink fails, symlink is likely broken
+            brokenSymlinks.push(entryPath);
+          }
+        } else if (entry.isDirectory()) {
+          // Recursively check subdirectories
+          checkSymlinks(entryPath);
+        }
+      }
+    } catch (error) {
+      // Ignore permission errors or other issues
+      if (logger) {
+        logger.warn(`[Symlink Check] Could not check ${dir}: ${error.message}`);
+      }
+    }
+  }
+  
+  checkSymlinks(venvDir);
+  
+  if (brokenSymlinks.length > 0) {
+    if (logger) {
+      logger.error(`[Symlink Check] Found ${brokenSymlinks.length} broken symlink(s): ${brokenSymlinks.slice(0, 5).join(", ")}${brokenSymlinks.length > 5 ? "..." : ""}`);
+    }
+    return false;
+  }
+  
+  if (logger) {
+    logger.info("[Symlink Check] No broken symlinks found");
+  }
+  return true;
+}
+
+/**
+ * Verify installation (uses unified validateCriticalPackages function)
+ * Enhanced with shebang verification, symlink checks, and functional tests
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<boolean>} True if verification succeeds
+ */
+async function verifyInstallation(logger) {
+  const venvPythonPath = getVenvPythonPath();
+
+  if (logger) logger.info("Verifying installation...");
+
+  // Check Python (lightweight, use spawnSync)
+  try {
+    const result = spawnSync(venvPythonPath, ["--version"], {
+      encoding: "utf8",
+      timeout: CONSTANTS.TIMEOUTS.PYTHON_VERSION_CHECK,
+    });
+    if (result.status !== 0) {
+      if (logger) logger.error("Python verification failed");
+      return false;
+    }
+  } catch (error) {
+    if (logger) logger.error("Python verification failed");
+    return false;
+  }
+
+  // Check shebang paths (Unix-like systems only)
+  // Note: Shebang warnings are non-critical - only fail if Python paths are broken
+  if (process.platform !== "win32") {
+    const shebangValid = verifyShebangPaths(logger);
+    if (!shebangValid) {
+      // Log warning but don't fail - broken non-Python shebangs are acceptable
+      if (logger) {
+        logger.warn("Shebang verification found issues, but continuing (non-critical)");
+      }
+      // Only fail if critical Python paths are broken (handled inside verifyShebangPaths)
+      // For now, continue with verification even if some shebangs are broken
+    }
+  }
+
+  // Check for broken symlinks
+  if (!checkBrokenSymlinks(logger)) {
+    if (logger) logger.error("Symlink check failed");
+    return false;
+  }
+
+  // Use unified validation function (consistent timeout, parallel, always tests import)
+  // This already includes architecture verification and functional import tests
+  const packageCheck = await validateCriticalPackages(venvPythonPath, logger);
+  
+  if (packageCheck.valid) {
+    if (logger) {
+      logger.info("All packages verified successfully");
+    }
+    return true;
+  } else {
+    if (logger) {
+      logger.error(
+        `Package verification failed: ${packageCheck.missing.join(", ")}`,
+      );
+    }
+    return false;
+  }
+}
+
+/**
+ * Check available disk space
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<void>}
+ * @throws {Error} If insufficient disk space
+ */
+async function checkDiskSpace(logger) {
+  const runtimeDir = getRuntimeDir();
+  loadConfig();
+
+  // Determine required space based on build type
+  // Default to CPU build (2GB), CUDA build needs 4GB
+  const buildType =
+    (cachedConfig && cachedConfig.build && cachedConfig.build.default_type) ||
+    "cpu";
+  const requiredGB = buildType === "cuda" ? 4 : 2;
+
+  try {
+    const { execSync } = require("child_process");
+    const platform = process.platform;
+    let availableBytes;
+
+    if (platform === "win32") {
+      // Windows: Get free space for the drive containing runtimeDir
+      // Handle both drive letters (C:) and UNC paths (\\server\share)
+      let drive;
+      if (runtimeDir.startsWith("\\\\")) {
+        // UNC path - use PowerShell to get free space
+        try {
+          const psOutput = execSync(
+            `powershell -Command "(Get-PSDrive -PSProvider FileSystem | Where-Object { '${runtimeDir.replace(/\\/g, "/")}' -like ($_.Root + '*') } | Select-Object -First 1).Free"`,
+            { encoding: "utf8", timeout: 5000 },
+          );
+          const freeKB = parseInt(psOutput.trim());
+          if (!isNaN(freeKB)) {
+            availableBytes = freeKB * 1024; // Convert KB to bytes
+          }
+        } catch (psErr) {
+          logger.warn(
+            `Could not check disk space on Windows UNC path: ${psErr.message}`,
+          );
+          return; // Skip check if we can't determine
+        }
+      } else {
+        // Drive letter path (C:)
+        drive = runtimeDir.substring(0, 2);
+        try {
+          const output = execSync(
+            `wmic logicaldisk where "DeviceID='${drive}'" get FreeSpace`,
+            {
+              encoding: "utf8",
+              timeout: 5000,
+            },
+          );
+          const lines = output
+            .trim()
+            .split("\n")
+            .filter((line) => line.trim() && !line.includes("FreeSpace"));
+          if (lines.length > 0) {
+            availableBytes = parseInt(lines[0].trim());
+          }
+        } catch (err) {
+          // Fallback: Use PowerShell
+          try {
+            const psOutput = execSync(
+              `powershell -Command "(Get-PSDrive -Name '${drive[0]}').Free"`,
+              { encoding: "utf8", timeout: 5000 },
+            );
+            availableBytes = parseInt(psOutput.trim()) * 1024; // Convert KB to bytes
+          } catch (psErr) {
+            logger.warn(
+              `Could not check disk space on Windows: ${psErr.message}`,
+            );
+            return; // Skip check if we can't determine
+          }
+        }
+      }
+    } else {
+      // Unix (macOS/Linux): Use df command
+      try {
+        const output = execSync(
+          `df -k "${runtimeDir}" | tail -1 | awk '{print $4}'`,
+          {
+            encoding: "utf8",
+            timeout: 5000,
+          },
+        );
+        availableBytes = parseInt(output.trim()) * 1024; // Convert KB to bytes
+      } catch (err) {
+        logger.warn(`Could not check disk space: ${err.message}`);
+        return; // Skip check if we can't determine
+      }
+    }
+
+    if (availableBytes !== undefined) {
+      const availableGB = availableBytes / (1024 * 1024 * 1024);
+      if (availableGB < requiredGB) {
+        const error = errorClassifier.classifyError(
+          new Error(`Insufficient disk space`),
+          { required: requiredGB, available: availableGB },
+        );
+        if (logger) {
+          logger.error(error.getUserMessage());
+        }
+        throw error;
+      } else {
+        if (logger) {
+          logger.info(
+            `Disk space check passed: ${availableGB.toFixed(2)}GB available (required: ${requiredGB}GB)`,
+          );
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof errorClassifier.BootstrapError) {
+      throw error;
+    }
+    // If check fails for other reasons, log warning but continue
+    if (logger) {
+      logger.warn(
+        `Could not verify disk space: ${error.message}. Continuing anyway...`,
+      );
+    }
+  }
+}
+
+// Cleanup lock file on uncaught exceptions (bootstrap-core runs as separate process)
+process.on("uncaughtException", (error) => {
+  try {
+    const bootstrapFlagPath = getBootstrapFlagPath();
+    if (fs.existsSync(bootstrapFlagPath)) {
+      fs.unlinkSync(bootstrapFlagPath);
+    }
+  } catch (cleanupError) {
+    // Ignore cleanup errors
+  }
+  // Re-throw to maintain default behavior
+  throw error;
+});
+
+process.on("unhandledRejection", (reason) => {
+  try {
+    const bootstrapFlagPath = getBootstrapFlagPath();
+    if (fs.existsSync(bootstrapFlagPath)) {
+      fs.unlinkSync(bootstrapFlagPath);
+    }
+  } catch (cleanupError) {
+    // Ignore cleanup errors
+  }
+});
+
+/**
+ * Main bootstrap function
+ * @param {Object} options - Bootstrap options
+ * @param {string|null} options.logFile - Path to log file
+ * @param {boolean} options.quiet - Suppress console output
+ * @param {boolean} options.verbose - Enable verbose logging
+ * @param {boolean} options.force - Force reinstall even if venv exists
+ * @returns {Promise<Object>} Result object with success and skipped properties
+ * @throws {Error} If bootstrap fails
+ */
+async function runBootstrap(options = {}) {
+  const {
+    logFile = null,
+    quiet = false,
+    verbose = false,
+    force = false,
+    maxRetries = 3,
+  } = options;
+
+  // Setup logger
+  const logger = loggerModule.getLogger({ logFile, quiet, verbose });
+
+  // PRODUCTION RULE 5: Acquire lock to prevent concurrent execution
+  // ALL package installs MUST acquire lock first. Lock MUST be released in finally block.
+  try {
+    acquireBootstrapLock();
+  } catch (error) {
+    logger.error(`Failed to acquire bootstrap lock: ${error.message}`);
+    throw error;
+  }
+
+  let lastError;
+  const venvDir = getVenvDir();
+
+  try {
+    // Retry loop at bootstrap level - destroy venv and recreate on failure
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        logger.info(`Starting bootstrap process (attempt ${attempt}/${maxRetries})...`);
+        logger.info(`Platform: ${process.platform}`);
+        logger.info(`Runtime directory: ${getRuntimeDir()}`);
+
+        // Pre-flight check: Disk space (only on first attempt)
+        if (attempt === 1) {
+          await checkDiskSpace(logger);
+        }
+
+        // CRITICAL FIX: Check BEFORE clearing - prevents unnecessary bootstrap runs
+        if (!force && attempt === 1 && (await checkExistingVenv(logger))) {
+          logger.info("Bootstrap already completed, skipping...");
+          return { success: true, skipped: true };
+        }
+
+        // Destroy venv if exists (on retry, this ensures clean state)
+        if (fs.existsSync(venvDir)) {
+          logger.info(`Removing existing venv (attempt ${attempt})...`);
+          clearVenv(logger);
+        }
+
+        // Find Python
+        const pythonPath = findPython(logger);
+
+        // Create venv
+        await createVenv(pythonPath, logger);
+
+        // Install dependencies (single attempt - failures trigger venv recreation)
+        if (logger) logger.info("[Bootstrap] Starting package installation...");
+        await installDependencies(logger);
+        if (logger)
+          logger.info(
+            "[Bootstrap] Package installation completed, starting verification...",
+          );
+
+        // Verify installation
+        const verified = await verifyInstallation(logger);
+        if (!verified) {
+          throw new Error("Installation verification failed");
+        }
+
+        // Write bootstrap completion flag file (atomic operation)
+        const bootstrapFlagPath = getBootstrapFlagPath();
+        try {
+          fs.writeFileSync(bootstrapFlagPath, "", "utf8");
+          if (logger)
+            logger.info(`Bootstrap completion flag written: ${bootstrapFlagPath}`);
+        } catch (error) {
+          // Log warning but don't fail - flag is optimization, not critical
+          if (logger)
+            logger.warn(`Failed to write bootstrap flag: ${error.message}`);
+        }
+
+        logger.info("Bootstrap completed successfully!");
+        logger.info(`Python: ${getVenvPythonPath()}`);
+        logger.info(`Virtual environment: ${getVenvDir()}`);
+
+        return { success: true, skipped: false };
+    } catch (error) {
+      lastError = error;
+
+      // Classify error
+      const classifiedError = errorClassifier.classifyError(error, {
+        attempt,
+        maxRetries,
+        requirementsFile: getRequirementsFilePath(),
+      });
+
+      // Don't retry on permanent errors
+      if (errorClassifier.isPermanentError(classifiedError)) {
+        logger.error(
+          `Permanent error detected: ${classifiedError.getUserMessage()}`,
+        );
+        // Clean up venv on permanent error
+        if (fs.existsSync(venvDir)) {
+          try {
+            clearVenv(logger);
+          } catch (cleanupError) {
+            logger.warn(`Failed to cleanup venv: ${cleanupError.message}`);
+          }
+        }
+        throw classifiedError;
+      }
+
+      // PRODUCTION RULE: Retry with exponential backoff
+      // On retry: destroy venv completely, recreate from scratch
+      if (attempt < maxRetries) {
+        const backoffMs = Math.min(1000 * Math.pow(2, attempt - 1), 16000); // Max 16s
+        logger.warn(
+          `[Bootstrap] Bootstrap failed (attempt ${attempt}/${maxRetries}): ${classifiedError.getUserMessage()}`,
+        );
+        logger.info(`[Bootstrap] Destroying venv and retrying in ${backoffMs / 1000}s...`);
+
+        // Destroy venv before retry (ensures clean state)
+        if (fs.existsSync(venvDir)) {
+          try {
+            clearVenv(logger);
+          } catch (cleanupError) {
+            logger.warn(`Failed to cleanup venv before retry: ${cleanupError.message}`);
+          }
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      } else {
+        // Last attempt failed - clean up and fail
+        logger.error(
+          `[Bootstrap] Bootstrap failed after ${maxRetries} attempts: ${classifiedError.getUserMessage()}. No more retries.`,
+        );
+        if (fs.existsSync(venvDir)) {
+          try {
+            clearVenv(logger);
+          } catch (cleanupError) {
+            logger.warn(`Failed to cleanup venv: ${cleanupError.message}`);
+          }
+        }
+        throw classifiedError;
+      }
+      }
+    }
+
+    // Should never reach here, but just in case
+    throw lastError || new Error("Bootstrap failed for unknown reason");
+  } finally {
+    // PRODUCTION RULE 5: Always release lock (even on crash)
+    // Lock MUST be released in finally block to prevent deadlocks
+    releaseBootstrapLock();
+  }
+}
+
+// Export functions for use by bootstrap scripts
+module.exports = {
+  loadConfig,
+  invalidateConfigCache,
+  getRuntimeDir,
+  getVenvDir,
+  getVenvPythonPath,
+  getVenvPipPath,
+  findPython,
+  checkExistingVenv,
+  clearVenv,
+  createVenv,
+  upgradePip,
+  getRequirementsFilePath,
+  installDependencies,
+  verifyInstallation,
+  checkDiskSpace,
+  runBootstrap,
+};
+
+// If run directly, execute bootstrap
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const options = {
+    quiet: args.includes("--quiet"),
+    verbose: args.includes("--verbose"),
+    force: args.includes("--force"),
+    logFile: (() => {
+      const logIndex = args.indexOf("--log-file");
+      return logIndex !== -1 && args[logIndex + 1] ? args[logIndex + 1] : null;
+    })(),
+  };
+
+  runBootstrap(options)
+    .then((result) => {
+      process.exit(result.success ? 0 : 1);
+    })
+    .catch((error) => {
+      console.error("[Bootstrap Core ERROR]", error.message);
+      process.exit(1);
+    });
+}

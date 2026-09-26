@@ -1,0 +1,11 @@
+#!/bin/bash
+# CudaWeb .deb pre-remove: undo what postinst added.
+set -e
+
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+    for port in 31330 31331 31332; do
+        ufw delete allow "$port"/tcp >/dev/null 2>&1 || true
+    done
+fi
+
+exit 0

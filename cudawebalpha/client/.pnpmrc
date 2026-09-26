@@ -1,0 +1,6 @@
+# Enable build scripts for Electron and other native modules
+enable-pre-post-scripts=true
+
+# Automatically approve build scripts for known safe packages
+# This prevents the "ignored build scripts" warning
+scripts-prepend-node-path=true

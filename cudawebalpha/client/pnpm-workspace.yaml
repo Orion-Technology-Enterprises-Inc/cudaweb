@@ -1,0 +1,33 @@
+# pnpm 11 blocks postinstall scripts unless a package is listed here.
+# All five need them:
+#   prisma / @prisma/client / @prisma/engines  download + generate the query engine
+#   sharp                                       fetches its prebuilt libvips binary
+#   electron-winstaller                         used by the NSIS target
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  electron-winstaller: true
+  prisma: true
+  sharp: true
+
+minimumReleaseAgeExclude:
+  - antd@6.6.1
+
+# Exactly one sharp in the tree.
+#
+# pdf2md-js asks for sharp ^0.33.1 and the app for ^0.35.3, so pnpm installed
+# both. Each ships its own native libvips, and both name it libvips-42.dll.
+# Windows resolves a DLL by name across the whole process, so whichever loaded
+# first won and the other binding failed to dlopen:
+#
+#   ERR_DLOPEN_FAILED: The specified procedure could not be found.
+#   ...\@img+sharp-win32-x64@0.35.3\...\sharp-win32-x64-0.35.3.node
+#
+# Either copy loads perfectly on its own, which is what made this look like a
+# broken install rather than a collision. It surfaced as "PDF-to-image
+# conversion unavailable" once both paths ran in one server process.
+#
+# 0.35.3 is safe for pdf2md-js: it only calls .png() and .toBuffer(), both
+# unchanged since 0.33.
+overrides:
+  sharp: 0.35.3

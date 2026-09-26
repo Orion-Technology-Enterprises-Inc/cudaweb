@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>cudaweb Loading...</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans',
+          'Helvetica Neue', sans-serif;
+        background-color: #f5f5f5;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+        color: #333;
+        overflow: hidden;
+      }
+      .container {
+        text-align: center;
+        max-width: 500px;
+        padding: 20px;
+      }
+      .title {
+        font-size: 24px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      .subtitle {
+        font-size: 16px;
+        color: #666;
+        margin-bottom: 30px;
+      }
+      .loading {
+        display: flex;
+        justify-content: center;
+        margin-top: 20px;
+      }
+      .loading-dot {
+        width: 10px;
+        height: 10px;
+        margin: 0 5px;
+        background-color: #1976d2;
+        border-radius: 50%;
+        animation: loading 1.4s infinite ease-in-out both;
+      }
+      .loading-dot:nth-child(1) {
+        animation-delay: -0.32s;
+      }
+      .loading-dot:nth-child(2) {
+        animation-delay: -0.16s;
+      }
+      @keyframes loading {
+        0%,
+        80%,
+        100% {
+          transform: scale(0);
+        }
+        40% {
+          transform: scale(1);
+        }
+      }
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.05);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+      .version {
+        position: fixed;
+        bottom: 20px;
+        font-size: 12px;
+        color: #999;
+      }
+      .bootstrap-progress {
+        margin-top: 30px;
+        max-width: 600px;
+        width: 100%;
+        padding: 0 20px;
+        display: none;
+      }
+      .bootstrap-progress.active {
+        display: block;
+      }
+      .progress-bar-container {
+        width: 100%;
+        height: 6px;
+        background-color: #e0e0e0;
+        border-radius: 3px;
+        overflow: hidden;
+        margin: 10px 0;
+      }
+      .progress-bar {
+        height: 100%;
+        background-color: #1976d2;
+        border-radius: 3px;
+        transition: width 0.3s ease;
+        width: 0%;
+      }
+      .progress-text {
+        font-size: 14px;
+        color: #666;
+        margin-top: 10px;
+        min-height: 20px;
+      }
+      .progress-logs {
+        max-height: 200px;
+        overflow-y: auto;
+        background-color: #fff;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 10px;
+        margin-top: 10px;
+        font-family: 'Courier New', monospace;
+        font-size: 11px;
+        text-align: left;
+        display: none;
+      }
+      .progress-logs.active {
+        display: block;
+      }
+      .progress-logs .log-line {
+        margin: 2px 0;
+        color: #333;
+      }
+      .progress-logs .log-line.error {
+        color: #d32f2f;
+      }
+      .progress-logs .log-line.warn {
+        color: #ed6c02;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1 class="title">CUDAWEB</h1>
+      <p class="subtitle" id="subtitle">The first startup may take a bit longer to load. Please be patient. ...</p>
+      <div class="loading" id="loading-dots">
+        <div class="loading-dot"></div>
+        <div class="loading-dot"></div>
+        <div class="loading-dot"></div>
+      </div>
+      
+      <!-- Bootstrap Progress Section -->
+      <div class="bootstrap-progress" id="bootstrap-progress">
+        <div class="progress-text" id="progress-text">Initializing Python environment...</div>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="progress-logs" id="progress-logs"></div>
+      </div>
+    </div>
+    <div class="version" id="version"></div>
+
+    <script>
+      // 获取版本信息
+      window.addEventListener('DOMContentLoaded', () => {
+        if (window.electron && window.electron.getAppVersion) {
+          window.electron.getAppVersion().then(version => {
+            const versionEl = document.getElementById('version');
+            if (versionEl) {
+              versionEl.textContent = `Version: v${version}`;
+            }
+          }).catch(err => {
+            console.error('Failed to get app version:', err);
+          });
+        } else {
+          console.warn('Electron API not available');
+        }
+
+        // CRITICAL FIX: Set up progress listener immediately, don't wait for checkReady
+        // Bootstrap might start before checkReady completes
+        if (window.electron && window.electron.runtime) {
+          // Set up progress listener immediately
+          if (window.electron.runtime.onBootstrapProgress) {
+            console.log('[Loading] Setting up bootstrap progress listener...');
+            const unsubscribe = window.electron.runtime.onBootstrapProgress((data) => {
+              console.log('[Loading] Received bootstrap progress:', data);
+              handleBootstrapProgress(data);
+              // Show progress UI when first progress is received
+              if (!document.getElementById('bootstrap-progress').classList.contains('active')) {
+                showBootstrapProgress();
+              }
+            });
+            // Store for cleanup
+            window._bootstrapUnsubscribe = unsubscribe;
+          }
+          
+          // Also check runtime status (but don't wait for it)
+          if (window.electron.runtime.checkReady) {
+            window.electron.runtime.checkReady().then(ready => {
+              if (!ready) {
+                // Show bootstrap progress UI if not already shown
+                showBootstrapProgress();
+              }
+            }).catch(err => {
+              console.error('Failed to check runtime:', err);
+              // Show bootstrap progress anyway after delay
+              setTimeout(() => {
+                showBootstrapProgress();
+              }, 2000);
+            });
+          } else {
+            // If API not available, show bootstrap progress after a delay
+            setTimeout(() => {
+              showBootstrapProgress();
+            }, 2000);
+          }
+          
+          // Fallback: Show progress UI after 3 seconds if no progress received
+          setTimeout(() => {
+            if (!document.getElementById('bootstrap-progress').classList.contains('active')) {
+              showBootstrapProgress();
+            }
+          }, 3000);
+        }
+      });
+
+      function showBootstrapProgress() {
+        const progressDiv = document.getElementById('bootstrap-progress');
+        const subtitle = document.getElementById('subtitle');
+        const loadingDots = document.getElementById('loading-dots');
+        
+        if (progressDiv) {
+          progressDiv.classList.add('active');
+          subtitle.textContent = 'Setting up Python environment...';
+          if (loadingDots) {
+            loadingDots.style.display = 'none';
+          }
+        }
+      }
+
+      let currentPackage = null;
+      let progressPercentage = 0;
+      const logs = [];
+      const maxLogs = 50;
+      
+      // Track package states for overall progress calculation
+      const packageStates = {
+        collecting: new Set(),
+        downloading: new Set(),
+        installing: new Set(),
+        installed: new Set()
+      };
+      const expectedPackages = ['torch', 'transformers', 'peft', 'datasets', 'pyarrow', 'accelerate', 'bitsandbytes', 'sentencepiece', 'protobuf', 'huggingface_hub'];
+      let lastUpdateTime = Date.now();
+
+      // Strip ANSI color codes from text
+      function stripAnsiCodes(text) {
+        return text.replace(/\u001b\[[0-9;]*m/g, '');
+      }
+
+      // Calculate overall progress based on package states
+      function calculateOverallProgress() {
+        const total = expectedPackages.length;
+        const collected = packageStates.collecting.size + packageStates.downloading.size + packageStates.installing.size + packageStates.installed.size;
+        const downloaded = packageStates.downloading.size + packageStates.installing.size + packageStates.installed.size;
+        const installed = packageStates.installed.size;
+        
+        // Weighted: 10% collecting, 40% downloading, 50% installing
+        if (total > 0) {
+          const progress = (
+            (collected / total) * 10 +
+            (downloaded / total) * 40 +
+            (installed / total) * 50
+          );
+          return Math.min(Math.max(progress, 0), 95); // Cap at 95% until verification
+        }
+        return 0;
+      }
+
+      function handleBootstrapProgress(data) {
+        if (!data || !data.data) return;
+        
+        lastUpdateTime = Date.now();
+        
+        // Strip ANSI codes first
+        const rawLine = data.data;
+        const logLine = stripAnsiCodes(rawLine.trim());
+        if (!logLine) return;
+
+        // Update logs
+        logs.push(logLine);
+        if (logs.length > maxLogs) {
+          logs.shift();
+        }
+        updateLogs();
+
+        // Parse progress with improved patterns
+        let foundProgress = false;
+        let foundPackage = false;
+        
+        // Pattern 1: [PROGRESS] Installing package... 100%
+        const progressMatch = logLine.match(/\[PROGRESS\]\s+Installing\s+([^\s.]+)(?:\s+(\d+)%)?/i);
+        if (progressMatch) {
+          currentPackage = progressMatch[1];
+          foundPackage = true;
+          if (progressMatch[2]) {
+            progressPercentage = parseInt(progressMatch[2], 10);
+            foundProgress = true;
+            updatePackageState(currentPackage, 'installing');
+          }
+        }
+        
+        // Pattern 2: Collecting package
+        if (!foundPackage) {
+          const collectingMatch = logLine.match(/Collecting\s+([^\s(]+)/i);
+          if (collectingMatch) {
+            currentPackage = collectingMatch[1].trim();
+            foundPackage = true;
+            updatePackageState(currentPackage, 'collecting');
+          }
+        }
+        
+        // Pattern 3: Downloading package-version.whl
+        if (!foundPackage) {
+          const downloadingMatch = logLine.match(/Downloading\s+([^\s-]+)-/i);
+          if (downloadingMatch) {
+            currentPackage = downloadingMatch[1];
+            foundPackage = true;
+            updatePackageState(currentPackage, 'downloading');
+          }
+        }
+        
+        // Pattern 4: Progress bar percentage
+        if (!foundProgress) {
+          const progressBarMatch = logLine.match(/(\d+)%\s*\|/);
+          if (progressBarMatch) {
+            progressPercentage = parseInt(progressBarMatch[1], 10);
+            foundProgress = true;
+          }
+        }
+        
+        // Pattern 5: Successfully installed
+        const successMatch = logLine.match(/Successfully\s+installed\s+([^\s-]+)/i);
+        if (successMatch) {
+          const pkg = successMatch[1];
+          updatePackageState(pkg, 'installed');
+        }
+        
+        // Pattern 6: Requirement already satisfied
+        const satisfiedMatch = logLine.match(/Requirement\s+already\s+satisfied[:\s]+([^\s]+)/i);
+        if (satisfiedMatch) {
+          const pkg = satisfiedMatch[1];
+          updatePackageState(pkg, 'installed');
+        }
+
+        // Calculate overall progress if no specific percentage found
+        if (!foundProgress) {
+          progressPercentage = calculateOverallProgress();
+        }
+
+        // Update UI
+        updateProgressUI();
+      }
+      
+      function updatePackageState(packageName, state) {
+        // Remove from all states
+        Object.values(packageStates).forEach(set => set.delete(packageName));
+        // Add to new state
+        if (packageStates[state]) {
+          packageStates[state].add(packageName);
+        }
+      }
+
+      function updateProgressUI() {
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        const subtitle = document.getElementById('subtitle');
+        
+        // Update progress text
+        if (progressText) {
+          if (currentPackage) {
+            if (progressPercentage > 0) {
+              progressText.textContent = `Installing ${currentPackage}... ${Math.round(progressPercentage)}%`;
+            } else {
+              progressText.textContent = `Installing ${currentPackage}...`;
+            }
+          } else if (progressPercentage > 0) {
+            progressText.textContent = `Installing Python packages... ${Math.round(progressPercentage)}%`;
+          } else {
+            progressText.textContent = 'Installing Python packages...';
+          }
+        }
+        
+        // Update progress bar with smooth animation
+        if (progressBar) {
+          const targetWidth = Math.max(0, Math.min(100, progressPercentage));
+          progressBar.style.width = targetWidth + '%';
+          progressBar.style.transition = 'width 0.3s ease';
+        }
+        
+        // Update subtitle with package count
+        if (subtitle) {
+          const installedCount = packageStates.installed.size;
+          const totalCount = expectedPackages.length;
+          if (installedCount > 0) {
+            subtitle.textContent = `Installed ${installedCount} of ${totalCount} packages. Please wait...`;
+          }
+        }
+      }
+      
+      // Update progress bar periodically even without new events (for smooth animation)
+      setInterval(() => {
+        // If no update in 5 seconds, show indeterminate progress
+        const timeSinceUpdate = Date.now() - lastUpdateTime;
+        if (timeSinceUpdate > 5000 && progressPercentage < 100) {
+          // Show pulsing animation
+          const progressBar = document.getElementById('progress-bar');
+          if (progressBar && progressPercentage > 0) {
+            progressBar.style.opacity = '0.7';
+            setTimeout(() => {
+              progressBar.style.opacity = '1';
+            }, 500);
+          }
+        }
+      }, 1000);
+
+      function updateLogs() {
+        const logsDiv = document.getElementById('progress-logs');
+        if (!logsDiv) return;
+        
+        if (logs.length > 0) {
+          logsDiv.classList.add('active');
+          logsDiv.innerHTML = logs.slice(-20).map(log => {
+            const isError = log.toLowerCase().includes('error');
+            const isWarn = log.toLowerCase().includes('warn');
+            const className = isError ? 'error' : (isWarn ? 'warn' : '');
+            return `<div class="log-line ${className}">${escapeHtml(log)}</div>`;
+          }).join('');
+          // Auto-scroll to bottom
+          logsDiv.scrollTop = logsDiv.scrollHeight;
+        }
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+    </script>
+  </body>
+</html>

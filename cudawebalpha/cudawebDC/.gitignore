@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# Local cluster state - never commit
+*.pem
+*.key
+*.crt
+blockstore/
+adapters/
+datasets/
+*.safetensors
+*.gguf
+
+# Test and bench output
+.pytest_cache/
+bench-results/
+chaos-results/

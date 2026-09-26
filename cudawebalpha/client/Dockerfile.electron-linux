@@ -1,0 +1,184 @@
+# Fixed Dockerfile: build Linux x64 AppImage for CudaWeb from macOS
+# Note: Must build for linux/amd64 (x64) architecture, even on ARM64 hosts
+# 
+# Build variants:
+#   CPU-only:  docker build -t cudaweb:linux-cpu .
+#   CUDA:      docker build --build-arg ENABLE_CUDA=1 -t cudaweb:linux-cuda .
+
+FROM --platform=linux/amd64 node:20-bullseye
+
+# Build argument for CUDA support (0 = CPU-only, 1 = CUDA-enabled)
+ARG ENABLE_CUDA=0
+ENV ENABLE_CUDA=${ENABLE_CUDA}
+
+# Install Linux build dependencies
+RUN apt-get update && apt-get install -y \
+    python3 python3-venv python3-pip make g++ libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev \
+    librsvg2-dev libpixman-1-dev libopenjp2-tools pkg-config xvfb fakeroot \
+    dpkg libc6 libstdc++6 libgcc-s1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install pnpm and prebuild-install globally
+RUN npm install -g pnpm@9 prebuild-install
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json pnpm-lock.yaml* ./
+
+# Install dependencies with optimizations for slow networks
+# - Try frozen-lockfile first (faster), fallback to updating lockfile if outdated
+# - Set longer timeout for slow networks
+# - Use network-concurrency=1 to avoid overwhelming slow connection
+# - Enable progress output to see what's happening
+RUN echo "=========================================" && \
+    echo "Installing Node.js dependencies..." && \
+    echo "=========================================" && \
+    echo "Checking pnpm version..." && \
+    pnpm --version && \
+    echo "Setting pnpm config..." && \
+    pnpm config set network-concurrency 1 && \
+    pnpm config set fetch-timeout 600000 && \
+    echo "✅ pnpm config set" && \
+    echo "Checking for lockfile..." && \
+    ls -la pnpm-lock.yaml* 2>/dev/null || echo "No lockfile found" && \
+    if [ -f pnpm-lock.yaml ]; then \
+        echo "✅ Lockfile found, attempting frozen install..." && \
+        pnpm install --frozen-lockfile --reporter=append-only || \
+        (echo "⚠️  Frozen lockfile install failed (exit code: $?), trying without frozen lockfile..." && \
+         pnpm install --no-frozen-lockfile --reporter=append-only); \
+    else \
+        echo "⚠️  No lockfile found, installing without it (will be slower)..." && \
+        pnpm install --no-frozen-lockfile --reporter=append-only; \
+    fi && \
+    echo "✅ All Node.js dependencies installed"
+
+# Copy the source code (node_modules excluded via .dockerignore)
+COPY . .
+
+# Install maintained electron-rebuild
+RUN pnpm add -D @electron/rebuild
+
+# Rebuild native modules for Linux Electron
+RUN pnpm exec electron-rebuild --arch=x64 --platform=linux --symlink-node-modules
+
+# Regenerate Prisma client for Linux
+# Include both OpenSSL 3.0.x and 1.1.x for compatibility across different Debian/Ubuntu versions
+RUN sed -i 's/binaryTargets = \[.*\]/binaryTargets = ["debian-openssl-3.0.x", "debian-openssl-1.1.x"]/' prisma/schema.prisma
+RUN rm -rf node_modules/.prisma node_modules/@prisma/client
+RUN npx prisma generate
+
+# Build Next.js app
+# Set DATABASE_URL for Prisma (SQLite database for build)
+# Ensure prisma directory exists
+ENV NODE_OPTIONS=--max-old-space-size=4096
+ENV DATABASE_URL="file:./prisma/db.sqlite"
+RUN mkdir -p prisma && pnpm build
+
+# Create Python virtual environment and install dependencies using YAML configuration
+# Use --copies to copy Python binaries instead of symlinking (more portable)
+# Note: This step takes 1-3 hours on slow networks (78kb/s) due to torch being ~500MB
+# CUDA builds take longer and are larger (~5-6GB vs ~2-3GB for CPU)
+RUN echo "=========================================" && \
+    echo "Creating Python virtual environment..." && \
+    echo "Using YAML-based configuration..." && \
+    echo "=========================================" && \
+    if [ "$ENABLE_CUDA" = "1" ]; then \
+        echo "🚀 CUDA BUILD: Installing GPU-accelerated PyTorch"; \
+        BUILD_TYPE="cuda"; \
+    else \
+        echo "💻 CPU BUILD: Installing CPU-only PyTorch"; \
+        BUILD_TYPE="cpu"; \
+    fi && \
+    if [ ! -f "build-config.yaml" ]; then \
+        echo "❌ ERROR: build-config.yaml not found" && exit 1; \
+    fi && \
+    if [ ! -f "scripts/setup-python-from-yaml.js" ]; then \
+        echo "❌ ERROR: setup-python-from-yaml.js not found" && exit 1; \
+    fi && \
+    echo "✅ Using YAML-based setup script..." && \
+    node scripts/setup-python-from-yaml.js --type "$BUILD_TYPE" --quiet || (echo "❌ YAML setup failed" && exit 1) && \
+    echo "Verifying critical packages using YAML config..." && \
+    node scripts/setup-python-from-yaml.js --validate --type "$BUILD_TYPE" || (echo "❌ FAILED: Package verification failed" && exit 1) && \
+    echo "✅ Package verification passed" && \
+    if [ "$ENABLE_CUDA" = "0" ]; then \
+        echo "🔍 Verifying no CUDA packages were installed in CPU mode..." && \
+        PYTHON_VERSION=$(python3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')") && \
+        if [ -d "python/venv/lib/python${PYTHON_VERSION}/site-packages/nvidia" ] || [ -d "python/venv/lib/python${PYTHON_VERSION}/site-packages/torch/lib" ] && find python/venv/lib/python${PYTHON_VERSION}/site-packages/torch/lib -name "*cuda*" 2>/dev/null | grep -q .; then \
+            echo "⚠️  WARNING: CUDA libraries detected in CPU build, removing..." && \
+            rm -rf python/venv/lib/python${PYTHON_VERSION}/site-packages/nvidia 2>/dev/null || true && \
+            find python/venv/lib/python${PYTHON_VERSION}/site-packages -name "*cuda*" -type f -delete 2>/dev/null || true && \
+            find python/venv/lib/python${PYTHON_VERSION}/site-packages -name "*cublas*" -type f -delete 2>/dev/null || true && \
+            echo "✅ Removed CUDA libraries"; \
+        else \
+            echo "✅ No CUDA libraries found (CPU-only build verified)"; \
+        fi; \
+    fi && \
+    echo "Cleaning up cache files..." && \
+    find python/venv -type f -name "*.pyc" -delete && \
+    find python/venv -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true && \
+    echo "✅ Cache cleaned"
+
+# Verify bundled Python venv before packaging
+RUN echo "=========================================" && \
+    echo "Verifying bundled Python venv..." && \
+    echo "=========================================" && \
+    VENV_PYTHON="python/venv/bin/python3" && \
+    if [ ! -f "$VENV_PYTHON" ]; then \
+        echo "❌ FAIL: Python executable not found at $VENV_PYTHON" && \
+        exit 1; \
+    fi && \
+    if [ ! -x "$VENV_PYTHON" ]; then \
+        echo "❌ FAIL: Python executable is not executable: $VENV_PYTHON" && \
+        exit 1; \
+    fi && \
+    echo "✅ PASS: Python executable exists and is executable" && \
+    PYTHON_VERSION=$($VENV_PYTHON --version 2>&1) && \
+    echo "✅ PASS: Python version: $PYTHON_VERSION" && \
+    echo "Checking required dependencies using YAML config..." && \
+    CRITICAL_PACKAGES=$(node -e "const yaml=require('js-yaml');const fs=require('fs');const config=yaml.load(fs.readFileSync('build-config.yaml','utf8'));console.log(config.packages['$BUILD_TYPE'].critical_packages.map(p=>p.split(/[>=<]/)[0].trim()).join(' '));") && \
+    for pkg in $CRITICAL_PACKAGES; do \
+        $VENV_PYTHON -c "import $pkg" 2>&1 && echo "✅ PASS: $pkg installed" || (echo "❌ FAIL: $pkg not installed" && exit 1); \
+    done && \
+    if [ "$ENABLE_CUDA" = "1" ]; then \
+        echo "Checking CUDA support..." && \
+        $VENV_PYTHON -c "import torch; cuda_avail = torch.cuda.is_available(); print('CUDA available:', cuda_avail); print('CUDA version:', torch.version.cuda if cuda_avail else 'N/A (CPU fallback will be used)')" 2>&1 && \
+        echo "✅ PASS: CUDA build verified (will use GPU if available, CPU fallback if not)"; \
+    else \
+        echo "✅ PASS: CPU-only build verified"; \
+    fi && \
+    echo "=========================================" && \
+    echo "✅ All venv verification checks passed!" && \
+    echo "========================================="
+
+# Prepare and package Electron app
+RUN pnpm clean-dist
+
+# Test database generation before actual generation (catches issues early)
+RUN echo "Testing database generation..." && \
+    node prisma/test-db-generation.js || (echo "❌ Database generation test failed!" && exit 1) && \
+    echo "✅ Database generation test passed"
+
+# Generate database template (now we know it will work)
+RUN pnpm db:template
+
+# Push database schema (for build-time validation)
+RUN npx prisma db push
+
+# Package only x64 Linux AppImage and fix permissions
+# Add build variant suffix to AppImage name
+RUN if [ "$ENABLE_CUDA" = "1" ]; then \
+        APP_NAME="CudaWeb-CUDA"; \
+    else \
+        APP_NAME="CudaWeb-CPU"; \
+    fi && \
+    echo "Building AppImage with productName: $APP_NAME" && \
+    pnpm exec electron-builder --linux AppImage --x64 \
+        --config.productName="$APP_NAME" \
+        --config.linux.artifactName="${APP_NAME}-\${version}.\${ext}" && \
+    chmod +x dist/*.AppImage && \
+    echo "✅ AppImage built: $APP_NAME" && \
+    ls -lh dist/*.AppImage
+
+# Persist output
+VOLUME ["/app/dist"]

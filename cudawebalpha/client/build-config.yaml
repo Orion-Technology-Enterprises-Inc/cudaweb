@@ -1,0 +1,97 @@
+# CudaWeb Build Configuration
+# Central configuration for Python virtual environment setup and package management
+
+python:
+  min_version: "3.12"   # numpy 2.5 requires >=3.12; see python/requirements.txt
+  recommended_version: "3.11"
+  bundled_version: "3.11.9"
+  bundled_path: "python/bundled/{platform}-{arch}"
+  bundled:
+    enabled: true
+    archives_path: "python/bundled/archives"
+    extracted_path: "python/bundled/{platform}-{arch}"
+  venv:
+    path: "python/venv"
+    # Leave empty to use bootstrap-core defaults: darwin uses --symlinks (avoids ensurepip SIGABRT), others use --copies.
+    create_options: []
+    upgrade_pip: true
+    upgrade_tools: ["pip", "setuptools", "wheel"]
+
+packages:
+  cpu:
+    requirements_file: "python/requirements.txt"
+    extra_index_urls:
+      - "https://download.pytorch.org/whl/cpu"
+    critical_packages:
+      - "torch>=2.0.0"
+      - "transformers>=4.30.0"
+      - "peft>=0.4.0"
+      - "datasets>=2.12.0"
+      - "accelerate>=0.20.0"
+  
+  cuda:
+    requirements_file: "python/requirements-cuda.txt"
+    extra_index_urls:
+      - "https://download.pytorch.org/whl/cu118"
+    critical_packages:
+      - "torch>=2.0.0"
+      - "transformers>=4.30.0"
+      - "peft>=0.4.0"
+      - "datasets>=2.12.0"
+      - "accelerate>=0.20.0"
+
+build:
+  default_type: "cpu"
+  types:
+    - name: "cpu"
+      description: "CPU-only build (~500MB download)"
+      requirements: "python/requirements.txt"
+      # Windows-specific overrides
+      windows:
+        product_name: "CudaWeb-CPU"
+        artifact_name: "CudaWeb-CPU-${version}.${ext}"
+    - name: "cuda"
+      description: "CUDA build for NVIDIA GPU (~2GB download)"
+      requirements: "python/requirements-cuda.txt"
+      # Windows-specific overrides
+      windows:
+        product_name: "CudaWeb-CUDA"
+        artifact_name: "CudaWeb-CUDA-${version}.${ext}"
+
+platforms:
+  windows:
+    python_cmd: "python"
+    bundled_python: "python/bundled/win32-x64/python.exe"
+    venv_python: "python\\venv\\Scripts\\python.exe"
+    venv_pip: "python\\venv\\Scripts\\pip.exe"
+    venv_bin_dir: "Scripts"
+    runtime_venv_path: "%APPDATA%\\cudaweb\\runtime\\venv"
+  
+  linux:
+    python_cmd: "python3"
+    bundled_python: "python/bundled/linux-x64/bin/python3"
+    venv_python: "python/venv/bin/python3"
+    venv_pip: "python/venv/bin/pip"
+    venv_bin_dir: "bin"
+    runtime_venv_path: "~/.config/cudaweb/runtime/venv"
+    python_search_paths:
+      - "/usr/bin/python3"
+      - "/usr/local/bin/python3"
+  
+  darwin:  # macOS
+    python_cmd: "python3"
+    bundled_python: "python/bundled/darwin-{arch}/bin/python3"
+    venv_python: "python/venv/bin/python3"
+    venv_pip: "python/venv/bin/pip"
+    venv_bin_dir: "bin"
+    # macOS-specific Python search paths (fallback only)
+    python_search_paths:
+      - "/opt/homebrew/bin/python3"      # Apple Silicon (M1/M2/M3) Homebrew
+      - "/usr/local/bin/python3"          # Intel Mac Homebrew
+      - "/usr/bin/python3"               # System Python (macOS 12.3+)
+    # Runtime venv location for packaged apps
+    runtime_venv_path: "~/Library/Application Support/cudaweb/runtime/venv"
+    # Mac-specific build options
+    build_options:
+      architectures: ["arm64", "x64"]     # Universal binary support
+      entitlements: "electron/entitlements.mac.plist"

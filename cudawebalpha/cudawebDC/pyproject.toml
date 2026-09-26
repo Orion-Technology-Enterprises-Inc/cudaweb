@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cudawebdc"
+description = "CudaWeb Distributed Core - distributed inference for NVIDIA GPUs"
+requires-python = ">=3.11"
+dynamic = ["version", "dependencies"]
+
+[project.scripts]
+cudawebdc-server = "cudawebdc.cli.run_server:main"
+cudawebdc-gateway = "cudawebdc.cli.run_gateway:main"
+cudawebdc-coordinator = "cudawebdc.cli.run_coordinator:main"
+
+[tool.black]
+line-length = 120
+
+[tool.isort]
+profile = "black"
+line_length = 120

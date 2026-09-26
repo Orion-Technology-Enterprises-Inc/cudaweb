@@ -1,0 +1,31 @@
+[Unit]
+# Optional: run a CudaWeb block server headlessly on a Linux box that is not
+# anyone's desktop. The Electron app is not required for this - the node only
+# needs the Python runtime and the cudawebDC package.
+Description=CudaWeb distributed block server (cudawebDC)
+Documentation=https://github.com/oriontech/cudaweb
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cudaweb
+Group=cudaweb
+WorkingDirectory=/opt/CudaWeb
+Environment=PYTHONUNBUFFERED=1
+# Point at the coordinator elected for this organization. The node will not
+# serve blocks until an org admin approves it.
+Environment=CUDAWEBDC_COORDINATOR=127.0.0.1:31330
+ExecStart=/opt/CudaWeb/resources/python/venv/bin/python -m cudawebdc.cli.run_server
+Restart=on-failure
+RestartSec=10
+
+# The GPU is the only device this needs.
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cudaweb
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

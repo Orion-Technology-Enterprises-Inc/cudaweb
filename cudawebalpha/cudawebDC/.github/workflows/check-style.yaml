@@ -1,0 +1,12 @@
+name: check-style
+
+# black + isort, plus the prohibited-dependency check:
+# fail the build if 'petals' or 'hivemind' appears in any requirements file or
+# import statement. See ../../17-clean-room-policy.txt.
+
+on: [push, pull_request]
+
+jobs:
+  style:
+    runs-on: ubuntu-latest
+    steps: []  # TODO

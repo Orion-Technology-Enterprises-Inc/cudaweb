@@ -1,0 +1,43 @@
+#!/bin/bash
+# CudaWeb .deb post-install.
+#
+# Mirrors build/installer.nsh on Windows: warn (do not block) when there is no
+# NVIDIA driver, and open the node ports on the private network so a Linux node
+# and a Windows node can reach each other once both are enrolled.
+set -e
+
+echo "Configuring CudaWeb..."
+
+if command -v nvidia-smi >/dev/null 2>&1; then
+    nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>/dev/null \
+      | sed 's/^/  GPU: /' || true
+else
+    cat >&2 <<'EOF'
+  WARNING: nvidia-smi not found.
+
+  CudaWeb can still connect to a cudawebDC cluster, but local fine-tuning and
+  local inference need an NVIDIA driver. Install one with:
+
+      sudo ubuntu-drivers install
+EOF
+fi
+
+# Node ports. Same numbers as the Windows installer - cross-platform peering
+# depends on both sides agreeing.
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+    for port in 31330 31331 31332; do
+        ufw allow "$port"/tcp comment "CudaWeb node" >/dev/null 2>&1 || true
+    done
+    echo "  Opened TCP 31330-31332 in ufw"
+fi
+
+# Chrome sandbox needs setuid when the kernel forbids unprivileged user
+# namespaces (Ubuntu 24.04+ default).
+CHROME_SANDBOX="/opt/CudaWeb/chrome-sandbox"
+if [ -f "$CHROME_SANDBOX" ]; then
+    chown root:root "$CHROME_SANDBOX"
+    chmod 4755 "$CHROME_SANDBOX"
+fi
+
+echo "CudaWeb installed. Launch it from your application menu or run: cudaweb"
+exit 0

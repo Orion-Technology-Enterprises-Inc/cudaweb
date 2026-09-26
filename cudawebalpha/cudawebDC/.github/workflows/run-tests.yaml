@@ -1,0 +1,20 @@
+name: run-tests
+
+# Most correctness tests run CPU-only against tiny random models, using the
+# device abstraction in ../../07-runtime-pytorch-and-ollama.txt section 5.
+# GPU and multi-node hardware runs happen nightly in the hardware lab, not here.
+
+on: [push, pull_request]
+
+jobs:
+  cpu-tests:
+    runs-on: ubuntu-latest
+    steps: []  # TODO
+  emulated-cluster:
+    # N worker processes on one runner with shaped latency/bandwidth.
+    runs-on: ubuntu-latest
+    steps: []  # TODO
+  chaos:
+    # Fault injection against the emulated cluster. See ../../13.
+    runs-on: ubuntu-latest
+    steps: []  # TODO

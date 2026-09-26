@@ -1,0 +1,24 @@
+convert_hf_to_gguf.py, conversion/ and gguf-py/ are vendored verbatim from
+llama.cpp.
+
+  repository: https://github.com/ggml-org/llama.cpp
+  commit:     ca3d5a3e10d53f7ea672cb9b6178faca3e2807bc
+  gguf-py:    0.19.0 (vendored alongside, from the same commit)
+  files:      convert_hf_to_gguf.py, conversion/, gguf-py/
+  license:    MIT, see LICENSE.llama.cpp.txt
+
+Why they are here: cudaweb used to expect the user to have cloned llama.cpp by
+hand. Nothing in the installer created that clone, so GGUF export failed on
+every clean machine with "llama.cpp converter not found". Shipping the converter
+makes the export work offline, out of the box.
+
+gguf-py is vendored too, not taken from the gguf wheel in requirements.txt. The
+converter and the library move together, and master's converter reaches for
+MODEL_ARCH members a same-numbered PyPI release does not have yet; the mismatch
+shows up as "Failed to load model module <arch>" and a few architectures quietly
+missing. convert_hf_to_gguf.py puts this directory ahead of site-packages, so
+the pair here is always self-consistent.
+
+Do not edit these files. To move to a newer llama.cpp:
+
+  node scripts/vendor-llama-cpp-converter.mjs <commit-sha>
