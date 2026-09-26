@@ -1,9 +1,11 @@
 CUDAWEB 2.1.0 / 2.2.0 - EVALUATION INSTRUCTIONS
 =======================================
-Build: cudawebinstall.exe 2.1.0 (Windows x64), 2026-09-26.
-       221,113,232 bytes, SHA-256
-       c03f6c24a120e9814c102e99e82e8277a8f7ca7379bfb09d94e8b9e3ecf2e588
-       (previous 2.0.0 installer kept as cudawebinstall.exe.prev)
+Build: cudawebinstall.exe 2.2.0 (Windows x64), 2026-09-26 - adds Robotics
+       (section 9). 221,128,944 bytes, SHA-256
+       a35395d9bb1be56f084f397f3b124db084fdfde3c9dbeee2f345b424c2f95af0
+       The 2.1.0 installer is kept as cudawebinstall.exe.prev (SHA-256
+       c03f6c24a120e9814c102e99e82e8277a8f7ca7379bfb09d94e8b9e3ecf2e588).
+       Sections 1-8 apply to both versions.
 Linux: no package yet. Build it ON the Linux machine (see section 6).
 
 
