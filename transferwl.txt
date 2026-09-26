@@ -3,8 +3,9 @@ TRANSFERWL - GUIDANCE FOR CLAUDE CODE ON THE LINUX MACHINE
 Audience: Claude Code (Opus 5.5) running on a Linux machine - Ubuntu x86_64 or
 an NVIDIA DGX Spark (arm64, DGX OS 7). Paste or point Claude at this file.
 
-Your job: build and install cudaweb 2.1.0 on THIS Linux machine, make it
-connect to the Windows cudaweb machines in the same organization, prove it
+Your job: build and install cudaweb 2.2.0 on THIS Linux machine, make it
+connect to the Windows cudaweb machines in the same organization, test the
+new Robotics feature (NVIDIA Jetson / Orin robots, section 8), prove it all
 works, and report back precisely. You are adapting the Linux side to the
 Windows side, not the other way round. The Windows build is the reference.
 
@@ -16,14 +17,14 @@ Windows side, not the other way round. The Windows build is the reference.
     keep Windows behaviour byte-for-byte identical.
   - The project is in git (branch main). Commit every change on Linux with a
     message saying what it fixes and why; hand changes back as a bundle
-    (section 9). `git show HEAD` on the 2.1.0 commit lists what changed from
-    2.0.0 and why - read it first.
+    (section 10). `git log` shows the history; the "cudaweb 2.1.0" and
+    "Robotics tab" commits explain what changed and why - read them first.
   - Ask the user before: sudo commands that change the system beyond
     installing listed packages, firewall changes, installing drivers, and
     anything that sends data off the machine.
   - Report outcomes faithfully. Unverified is not "done".
   - Read "engineering overview" (shipped next to this file) sections 05, 07,
-    13 and 14 before changing anything. They explain every port, path and
+    13, 14 and 17 before changing anything. They explain every port, path and
     trap below.
 
 
@@ -34,7 +35,7 @@ remote yet, so it travels as a git bundle (one file that git clones from).
 The user copies cudaweb.bundle from Desktop\cudaweb (or from inside the
 "linux update" package) to this machine - USB, scp over Tailscale, a share:
   cd ~ && git clone cudaweb.bundle cudaweb
-  cd ~/cudaweb && git log --oneline        # expect the 2.1.0 commit on top
+  cd ~/cudaweb && git log --oneline        # expect the Robotics (2.2.0) commit on top
 Layout of the clone (the build script expects these relative positions):
   cudawebalpha/client, cudawebalpha/cudawebDC, cudawebalpha/linkdout-backend,
   cudawebalphaL, engineering overview/, and the .txt guides.
@@ -97,7 +98,7 @@ produced a 3.2 GB app.asar with every check green):
   ls ../cudawebalpha/client/electron/generated/client/ | grep -i query_engine
      -> must include a linux engine for this arch (arm64 on Spark)
 
-  sudo apt install ./dist/cudaweb-2.1.0-<arch>.deb
+  sudo apt install ./dist/cudaweb-2.2.0-<arch>.deb
   ls -la /opt/cudaweb/chrome-sandbox    # must be -rwsr-xr-x root root
   cudaweb &                             # from a desktop session
 
@@ -152,8 +153,9 @@ Addresses: same LAN, or Tailscale on both (tailscale ip -4 shows 100.x).
                       coordinator.js, coordinator-proxy.js
   package scripts     client/build/deb/postinst, prerm
   logs                ~/.config/cudaweb/logs/, cudawebDC tab > Save diagnostics
-Python tests: cd source/cudawebalpha/cudawebDC/tests && PYTHONPATH=../src
-  ~/.config/cudaweb/runtime/venv/bin/python -m pytest -q test_linux_node_paths.py
+Python tests (pytest is not part of the runtime; add it to the venv first):
+  ~/.config/cudaweb/runtime/venv/bin/python -m pip install pytest
+  cd ~/cudaweb/cudawebalpha/cudawebDC/tests && PYTHONPATH=../src     ~/.config/cudaweb/runtime/venv/bin/python -m pytest -q test_linux_node_paths.py
 
 
 7. DGX SPARK SPECIFICS
@@ -168,7 +170,67 @@ Python tests: cd source/cudawebalpha/cudawebDC/tests && PYTHONPATH=../src
     data lives in ~/.config/Nvidia Corporation/Personal AI Router.
 
 
-8. DO NOT
+8. ROBOTICS (2.2.0) - NVIDIA JETSON / ORIN
+-----------------------------------------
+New in 2.2.0: a Robotics tab. Robots (Jetson / Orin, or any Linux box) run a
+small agent that pairs with a cudaweb host, reports telemetry, takes commands
+and uses the host's models. Full reference: engineering overview/17.
+
+Code:  client/python/services/robotics/cudaweb_robot_agent.py  (robot agent,
+       stdlib only, Python 3.8+), cudaweb_ros2_bridge.py (optional ROS 2),
+       test_robot_agent.py; client/lib/robotics/store.js;
+       client/app/api/robotics/*; client/app/robotics/page.js.
+
+What to test here, in order - each step proves something the Windows test
+could not:
+
+  a. Parser tests on Linux (plain functions - no pytest needed):
+       cd ~/cudaweb/cudawebalpha/client/python/services/robotics
+       python3 -c "import test_robot_agent as t; [getattr(t,n)() for n in dir(t) if n.startswith('test_')]; print('all passed')"
+  b. THIS Linux machine as a HOST: open the Robotics tab in the installed app,
+     Create pairing code. Confirm the address list offers this machine's LAN
+     and Tailscale addresses and NOT docker0 (172.17.x.x).
+  c. THIS Linux machine as a ROBOT of the WINDOWS host (proves the agent's
+     Linux telemetry fallback and the cross-OS path without a Jetson):
+       on Windows: Robotics tab > Create pairing code, copy the one-liner
+       here:  paste it (downloads the agent from the Windows host and pairs)
+              python3 cudaweb_robot_agent.py telemetry     (one sample, to check)
+              python3 cudaweb_robot_agent.py run
+       Expect on Windows: device online, OS/kernel/arch, CPU/RAM/temps from
+       /proc and /sys ("telemetry from proc"), GPU% from nvidia-smi on a dGPU.
+       Ping -> done. Send a message, then on Linux:
+              curl "http://127.0.0.1:8765/commands?wait=25"
+              curl -X POST http://127.0.0.1:8765/commands/<id>/result                    -H 'content-type: application/json' -d '{"ok":true,"result":{"ok":1}}'
+       Windows shows it done. With a model loaded on Windows, Run a test
+       prompt -> done with the answer; and here:
+              curl http://127.0.0.1:8765/v1/models
+     Stop the agent afterwards; unpair it from the Windows tab.
+  d. A REAL JETSON (if one is available - ask the user): pair it with the
+     Linux host from (b) and with the Windows host. Check:
+       python3 cudaweb_robot_agent.py telemetry   -> "source": "tegrastats",
+         model, l4t, jetpack, powerMw, powerMode present and plausible
+       python3 cudaweb_robot_agent.py install-service ; reboot ;
+         it reconnects on its own (headless: sudo loginctl enable-linger $USER)
+     Record the raw first line of `tegrastats` in the report; if any field
+     parses wrong, add that line as a test case in test_robot_agent.py and fix
+     parse_tegrastats - that is the most likely thing to need adjusting.
+  e. ROS 2 (only if ROS 2 is installed on the robot): run
+       cudaweb_ros2_bridge.py, publish to /cudaweb/prompt, echo /cudaweb/response.
+
+Known facts to rely on:
+  - The robot opens no port. It calls the host on 1717 (already opened by the
+    .deb postinst for private ranges and Tailscale).
+  - Management routes answer only callers on the host itself; robot routes
+    need the robot's Bearer token. A 403 from /api/robotics from another
+    machine is correct.
+  - The full cudaweb app is NOT meant to run on Jetson Orin (JetPack 5/6 uses
+    Jetson CUDA wheels, not the cu130 set). The agent is the Jetson path.
+  - Robot state lives in <userData>/robotics/robots.json on the host
+    (~/.config/cudaweb/robotics/robots.json on Linux); the agent's token in
+    ~/.config/cudaweb-robot/config.json on the robot.
+
+
+9. DO NOT
 ---------
   - Do not bind Python services to 0.0.0.0 to "fix" reachability; the design
     is loopback + the app's own 1717/31330 (engineering overview 05).
@@ -179,13 +241,15 @@ Python tests: cd source/cudawebalpha/cudawebDC/tests && PYTHONPATH=../src
   - Do not change Windows-only code paths.
 
 
-9. REPORT BACK
---------------
+10. REPORT BACK
+---------------
 Write ~/cudaweb-linux-report.txt with:
   - uname -a, nvidia-smi, python3 -V, node -v
   - build result, package size, app.asar size
   - each check in sections 4 and 5: pass/fail with the command output
   - the node's advertised dataAddress and reported VRAM
+  - Robotics: each step of section 8 with pass/fail and output, the raw
+    tegrastats line from any Jetson, and screenshots or text of the device card
   - every source change, committed on main with its reason in the message
 Hand changes back to Windows as a bundle of only the new commits:
   cd ~/cudaweb && git bundle create ~/cudaweb-linux-changes.bundle <windows-head>..main
