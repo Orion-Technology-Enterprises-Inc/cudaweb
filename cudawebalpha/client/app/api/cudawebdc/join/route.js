@@ -17,7 +17,8 @@ import os from 'os';
 
 import { logDiagnostic } from '@/lib/diagnostics';
 import { probeHardware, toWireGpus } from '@/lib/hardware';
-import { rememberCoordinatorUrl } from '@/lib/messaging/peers';
+import { peerPort, rememberCoordinatorUrl } from '@/lib/messaging/peers';
+import { bestDataAddress } from '@/lib/network/overlay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,20 +37,26 @@ function normalizeCoordinator(raw) {
   }
 }
 
-/** This machine's data-plane address, which is how peers reach it back. */
-function localDataAddress() {
-  const port = Number(process.env.CUDAWEB_PEER_PORT) || 31340;
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      // Skip loopback: a peer on another machine cannot use 127.0.0.1, and
-      // registering it is how a node ends up discoverable but unreachable.
-      if (net.family === 'IPv4' && !net.internal) {
-        return `${net.address}:${port}`;
-      }
-    }
+/**
+ * This machine's data-plane address, which is how peers reach it back.
+ *
+ * This used to be the FIRST non-loopback interface in whatever order the OS
+ * listed them. On Linux that is regularly docker0 (172.17.0.1) and on Windows
+ * a WSL or Hyper-V vEthernet adapter - private addresses nobody else can
+ * reach, so the node enrolled, looked healthy, and timed out on every block
+ * request. It is now the address the OS routes toward the coordinator being
+ * joined, which is by construction one that coordinator's network can reach.
+ * The port is the app's own server (see electron/main.js), never 31340.
+ */
+function localDataAddress(towardBase) {
+  const port = peerPort();
+  let host = null;
+  try {
+    host = towardBase ? new URL(towardBase).hostname : null;
+  } catch (_) {
+    host = null;
   }
-  return '';
+  return bestDataAddress(port, host);
 }
 
 export async function POST(request) {
@@ -80,8 +87,6 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Enter the enrollment code you were given' }, { status: 400 });
   }
 
-  const dataAddress = localDataAddress();
-
   // Measure this machine here rather than taking the caller's word for it.
   //
   // The browser cannot see a GPU, and neither caller ever sent one: the manual
@@ -105,6 +110,7 @@ export async function POST(request) {
 
   for (const candidate of candidates) {
     try {
+      const dataAddress = await localDataAddress(candidate.base);
       const joined = await tryEnroll(candidate, code, { ...body, gpus }, dataAddress);
 
       // This machine now belongs to that coordinator, so everything else in

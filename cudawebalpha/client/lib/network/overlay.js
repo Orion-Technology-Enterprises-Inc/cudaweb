@@ -1,3 +1,4 @@
+import dgram from 'dgram';
 import os from 'os';
 
 /**
@@ -32,7 +33,13 @@ const TUNNEL_HINTS = ['wg', 'tailscale', 'ts', 'tun', 'utun', 'wireguard', 'zt',
 
 // Adapters that exist on a machine but do not carry traffic to other people's
 // machines. Ranked last rather than dropped: on some setups they are the path.
-const VIRTUAL_HINTS = /vEthernet|VirtualBox|VMware|Hyper-V|WSL|Loopback|Bluetooth/i;
+//
+// The Linux names matter most. A Linux box running Docker - which DGX OS does
+// out of the box - has docker0 at 172.17.0.1, a private address that looks
+// exactly like a LAN. Advertised to a Windows peer it is unreachable, and the
+// Linux node shows as enrolled but never answers for its layers.
+const VIRTUAL_HINTS =
+  /vEthernet|VirtualBox|VMware|Hyper-V|WSL|Loopback|Bluetooth|^docker|^br-|^virbr|^veth|^cni|^flannel|^podman|^lxc|^lxd|^vmnet|^vboxnet/i;
 
 function toOctets(ip) {
   const parts = String(ip).split('.').map(Number);
@@ -98,6 +105,68 @@ export function addressCandidates() {
   });
 
   return found;
+}
+
+/**
+ * The local address the OS would use to reach `host`.
+ *
+ * Connecting a UDP socket sends nothing; it only asks the kernel to pick a
+ * route, and the socket's local address is then the interface that route
+ * leaves by. That is the one address the machine at `host` can definitely
+ * answer - whereas ranking interfaces by name is a guess that a Docker bridge,
+ * a WSL adapter or a second NIC can win. Resolves null when there is no route
+ * or the host is this machine.
+ */
+export function routeSourceAddress(host, port = 9) {
+  return new Promise((resolve) => {
+    let socket;
+    try {
+      socket = dgram.createSocket('udp4');
+    } catch (_) {
+      resolve(null);
+      return;
+    }
+    const done = (value) => {
+      try {
+        socket.close();
+      } catch (_) {
+        /* already closed */
+      }
+      resolve(value);
+    };
+    socket.on('error', () => done(null));
+    try {
+      socket.connect(port, host, () => {
+        try {
+          const { address } = socket.address();
+          const usable =
+            address && address !== '0.0.0.0' && !address.startsWith('127.') &&
+            !address.startsWith('169.254.');
+          done(usable ? address : null);
+        } catch (_) {
+          done(null);
+        }
+      });
+    } catch (_) {
+      done(null);
+    }
+  });
+}
+
+/**
+ * host:port other machines should use to reach this one.
+ *
+ * Prefers the address that actually routes to `towardHost` (the coordinator
+ * being joined), then the best ranked non-virtual candidate.
+ */
+export async function bestDataAddress(port, towardHost = null) {
+  if (towardHost) {
+    const routed = await routeSourceAddress(towardHost);
+    if (routed) return `${routed}:${port}`;
+  }
+  const ranked = addressCandidates();
+  const pick = ranked.find(c => !c.virtual) || ranked[0];
+  return pick ? `${pick.address}:${port}` : '';
 }
 
 /** Candidates as host:port, best first. */

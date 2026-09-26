@@ -1,0 +1,76 @@
+HELLO CUDAWORLD
+Getting a Windows machine and a Linux machine running cudaweb together
+=====================================================================
+cudaweb 2.1.0. About 30-60 minutes the first time, most of it the one-time
+Python download on each machine.
+
+You need
+  - One NVIDIA GPU machine that will be the ADMIN (Windows here).
+  - One or more other machines: Windows, Linux, or a DGX Spark.
+  - All of them either on the same network, or all signed in to the same
+    Tailscale account (free at tailscale.com) if they are in different places.
+  - A cudaweb account; the admin must be an administrator of the organization.
+
+
+STEP 1 - INSTALL ON WINDOWS
+  1. Run cudawebinstall.exe. Accept the defaults.
+  2. Open cudaweb. If Windows asks whether cudaweb may use the network, choose
+     Allow (Private networks at least). This is what lets other machines in.
+  3. Sign in.
+  4. Wait for "Setting up Python" to finish (first time only).
+
+STEP 2 - INSTALL ON LINUX / DGX SPARK
+  1. In a terminal:
+       sudo apt install -y python3 python3-venv
+       nvidia-smi        (should list your GPU; if not: sudo ubuntu-drivers install, reboot)
+  2. Install the package built for this machine:
+       sudo apt install ./cudaweb-2.1.0-amd64.deb     (normal PC)
+       sudo apt install ./cudaweb-2.1.0-arm64.deb     (DGX Spark)
+     No package yet? See transferwl.txt - it is built on the Linux machine.
+  3. Open cudaweb from the app menu (or type: cudaweb). Sign in.
+  4. Wait for "Setting up Python" to finish (first time only).
+
+STEP 3 - DIFFERENT PLACES? TURN ON TAILSCALE (skip if on the same network)
+  Install Tailscale on every machine and sign in with the same account.
+  cudaweb notices it automatically and prefers it. No router changes.
+
+STEP 4 - ADMIN CREATES A CODE (on the admin machine)
+  Organization page > Create enrollment code. Copy the code.
+  Also note the admin machine's address shown there (for example
+  192.168.1.20:31330, or 100.x.x.x:31330 on Tailscale).
+
+STEP 5 - EVERY OTHER MACHINE JOINS
+  cudawebDC tab > "Join an organization's network"
+    Coordinator address:  the admin's address from step 4
+    Code:                 the code from step 4
+  Press Join. You will see "Joined and approved", or "Joined - waiting for
+  approval" (the admin approves it in the cudawebDC tab).
+
+STEP 6 - CHECK EVERYONE CAN SEE EVERYONE
+  On the admin machine, cudawebDC tab: every machine is listed with its GPU
+  and VRAM, and shows as online. Each machine's address should end in :1717
+  and start with 192.168..., 10..., or 100... - never 172.17.
+  Quick test from the admin machine (PowerShell or terminal):
+      curl http://<other machine's address>/api/cudawebdc/v1/models
+
+STEP 7 - SAY HELLO
+  1. Download the same model on every machine (Hugging Face tab), for example
+     Qwen/Qwen3-4B.
+  2. Admin: cudawebDC tab > Load a model > choose it, spread it across the
+     machines, Load model.
+  3. Chat box on the same tab: type "Hello, cudaworld". The answer is computed
+     by all the machines together.
+  4. Any app that speaks the OpenAI API can use it at
+       http://127.0.0.1:1717/api/cudawebdc/v1
+
+OPTIONAL - NVIDIA PAIR
+  If NVIDIA PAIR is installed on a machine: API Manager > NVIDIA PAIR >
+  "Serve cudaweb through PAIR", then restart PAIR. Every PAIR device can now
+  use what cudaweb has loaded, including a model split across Tailscale.
+
+IF SOMETHING IS STUCK
+  - A machine will not join: can it reach the admin?  curl http://<admin>:31330/v1/health
+  - Linux: is the firewall on?  sudo ufw status  (1717 and 31330 must be allowed)
+  - Python setup failed: Windows %APPDATA%\cudaweb\runtime\bootstrap.log
+                         Linux   ~/.config/cudaweb/runtime/bootstrap.log
+  - Full checklist: "cudaweb 2.1 evaluation.txt". Details: "engineering overview".

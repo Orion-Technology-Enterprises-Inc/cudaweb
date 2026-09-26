@@ -31,6 +31,8 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import KeyIcon from '@mui/icons-material/Key';
 import { toast } from 'sonner';
 
+import PairPanel from '@/components/pair/PairPanel';
+
 /**
  * The one endpoint this app serves.
  *
@@ -66,6 +68,9 @@ const PRESETS = [
     port: 1717,
     path: '/api/linkdout/v1'
   },
+  // NVIDIA PAIR's OpenAI-compatible router on this machine. Loopback only by
+  // PAIR's design; it carries the request to a paired PC or DGX Spark.
+  { id: 'pair', name: 'NVIDIA PAIR (router)', host: 'http://127.0.0.1', port: 1234, path: '/v1' },
   { id: 'custom', name: 'Custom (OpenAI-compatible)', host: 'http://127.0.0.1', port: 8000, path: '/v1' }
 ];
 
@@ -361,6 +366,8 @@ export default function ApiManagerPage() {
         Keys are stored in the local database on this machine and are never sent anywhere except
         the endpoint you configure.
       </Alert>
+
+      <PairPanel />
 
       <Paper variant="outlined">
         <TableContainer>

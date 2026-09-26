@@ -28,6 +28,14 @@ const BUILT_IN_PROVIDERS = [
     id: 'linkdout',
     name: 'LinkdOut server',
     apiUrl: 'http://127.0.0.1:1717/api/linkdout/v1/'
+  },
+  {
+    // NVIDIA PAIR's OpenAI-compatible facade on THIS machine. PAIR accepts
+    // plaintext only from loopback and carries the request to whichever
+    // paired PC or DGX Spark has the model - including cudaweb engines.
+    id: 'pair',
+    name: 'NVIDIA PAIR (router)',
+    apiUrl: 'http://127.0.0.1:1234/v1/'
   }
 ];
 

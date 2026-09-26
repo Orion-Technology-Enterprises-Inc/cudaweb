@@ -1,0 +1,48 @@
+CUDAWEB ENGINEERING OVERVIEW
+16 - KNOWN LIMITATIONS AND RISKS
+============================================================================
+Ordered roughly by how much they matter to an assessment.
+
+VERIFICATION GAPS (2.1.0)
+  - Linux and DGX Spark builds have not been run on hardware.
+  - The packaged 2.1.0 app has not been run end to end with NVIDIA PAIR; the
+    PAIR path was proven with the adapter over a stub backend.
+  - No two-machine PAIR cluster test.
+
+SECURITY
+  - Node-to-node traffic is HTTP with token auth; confidentiality depends on
+    the network (use Tailscale across untrusted networks).
+  - Many routes on 1717 rely on network scope, not per-caller authorization.
+    A route-by-route review is recommended before any exposure beyond a
+    private network or tailnet.
+  - Enrolled nodes see activations derived from prompts during split
+    inference.
+
+PERFORMANCE
+  - Split inference is bound by round-trip time per hop per token (~2 s/token
+    measured over a 37 ms Tailscale link, two hops).
+  - Thinking-token models can make answers look slow (1.7 s vs 66 s for the
+    same question); that is generation length, not the network.
+
+FUNCTIONAL
+  - No distributed training. No failover mid-generation. No KV reuse across
+    requests. Vision models cannot run through the cluster (diverted locally).
+  - FP8/quantised checkpoints cannot be span-loaded; GGUF cannot be sharded.
+  - Single-machine path does not stream; embeddings not served.
+  - Headless nodes unsupported.
+  - The control plane has no coordinator directory endpoint deployed yet
+    (GET/PUT /org/coordinator written, not deployed); machines join by code.
+
+NVIDIA PAIR
+  - cudaweb takes PAIR's LM Studio slot where registered.
+  - PAIR may terminate cudaweb when it stops an adopted engine.
+  - PAIR is beta (0.1.1); its manifest format may change.
+
+OPERATIONAL
+  - Documents and trained models have a single copy on their owner machine.
+  - First run downloads ~3 GB of Python wheels; slow links take a long time.
+  - Windows firewall rules are per program path; moved copies get blocked.
+  - Installer is unelevated; its netsh rules often fail and the per-program
+    prompt is what actually opens inbound access.
+  - The project is not under version control; changes are tracked by hand.
+    Recommend putting cudawebalpha under git before further work.

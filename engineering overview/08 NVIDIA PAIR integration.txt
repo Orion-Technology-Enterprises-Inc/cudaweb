@@ -1,0 +1,91 @@
+CUDAWEB ENGINEERING OVERVIEW
+08 - NVIDIA PAIR INTEGRATION
+============================================================================
+
+WHAT PAIR IS
+------------
+NVIDIA Personal AI Router (github.com/NVIDIA/Personal-AI-Router, Apache-2.0,
+public beta 0.1.1). It pairs Windows 11, Linux/DGX OS and macOS machines with
+RTX GPUs, DGX Spark or Apple M4+ on ONE local network (mDNS discovery, a
+six-digit PIN, then mTLS between nodes) and routes each inference request to
+ONE eligible machine based on model presence and load. It does not split a
+model or pool VRAM. It supports two engine types: Ollama and LM Studio.
+
+PAIR on each machine (verified live on this machine, 2026-09-26):
+  11434  ollama-proxy     Ollama-compatible facade (plaintext from loopback only)
+  1234   lmstudio-proxy   LM Studio / OpenAI-compatible facade (loopback only)
+  11435  ollama           the real Ollama engine, moved by PAIR
+  1235   llmster          the real LM Studio engine, moved by PAIR
+  14321  pairing / cluster traffic (mTLS)
+  Data dir: %LOCALAPPDATA%\Nvidia Corporation\Personal AI Router (Windows)
+            ~/.config/Nvidia Corporation/Personal AI Router       (Linux)
+  Install:  C:\Program Files\PAIR\PAIR.exe; Linux: sudo apt install ./NVPAIR-Setup-*.deb
+
+Consequence: a machine never dials another machine's PAIR port. Each machine
+talks to its own PAIR; PAIR carries the request to a paired node.
+
+
+HOW CUDAWEB FITS
+----------------
+PAIR today routes only to Ollama and LM Studio. cudaweb's position is the
+alternative to LM Studio for people who need more than chat - and the one
+engine whose models can span machines on other networks via Tailscale, which
+PAIR's LAN-only discovery cannot reach.
+
+1) cudaweb AS A PAIR ENGINE
+   electron/modules/pair-engine.js - an HTTP server on 127.0.0.1:31334 in the
+   app's main process, speaking LM Studio's contract to PAIR:
+     GET  /v1/models           OpenAI list; PAIR's ready + health probe
+     GET  /api/v1/models       LM Studio native list (key, loaded_instances);
+                               PAIR's inventory - decides eligibility
+     POST /v1/chat/completions forwarded to /api/cudawebdc/v1, streaming kept
+     POST /v1/completions      answered via chat (non-streaming)
+     /v1/embeddings, /api/v1/* (pull/load/unload/delete) -> 501, managed in app
+   Backed by cudaweb's normal endpoint, so it serves single-machine AND
+   cluster-placed models.
+
+   lib/pair/pair.js writes <PAIR data>/engines/zz-cudaweb-engine.json. PAIR
+   deep-merges per-user manifests onto its bundled ones (objects merge,
+   arrays/scalars replace, null clears; files load in name order, last wins -
+   "zz-" sorts after PAIR's own <engine>.json port overrides). The manifest:
+     engine "lmstudio", display_name "cudaweb", runtime mode "command",
+     port 31334, ready/health GET /v1/models,
+     start: launch cudaweb with --pair-engine (returns immediately),
+     stop / uninstall: cudaweb --pair-engine-stop,
+     LM Studio's destructive pieces neutralised - its uninstall deletes
+     ~/.lmstudio and its delete_model removes files; both are replaced.
+   PAIR reads manifests at start: restart PAIR after registering.
+   UI: API Manager > NVIDIA PAIR card > "Serve cudaweb through PAIR" (opt-in,
+   with a warning that it takes the LM Studio slot) and "Stop serving".
+   Route: app/api/pair (GET status; POST register/unregister, loopback only).
+
+2) cudaweb USING PAIR
+   Provider "NVIDIA PAIR (router)" -> http://127.0.0.1:1234/v1/ and an API
+   Manager preset. The existing Ollama provider on 11434 is routed by PAIR
+   automatically when PAIR is running.
+
+3) OLLAMA WRITES BYPASS THE ROUTER
+   Publishing a trained model (/api/create) and deleting (/api/delete) go to
+   THIS machine's engine: lib/pair/pair.js localOllamaEngineUrl() returns
+   127.0.0.1:11435 when PAIR is present, else 11434 (override with
+   OLLAMA_ENGINE_ENDPOINT). Measured: through 11434 on a one-node PAIR a create
+   landed on the local engine; with several paired nodes PAIR's scheduler may
+   pick another machine, putting the model on someone else's computer.
+
+
+VERIFIED
+--------
+2026-09-26, PAIR 0.1.1, this Windows machine, adapter over a stub backend:
+manifest accepted, engine adopted on 31334, model listed on 1234, a chat
+completion routed through PAIR as an lmstudio workload and answered.
+Unregister + restart restored LM Studio on 1235.
+NOT yet: the packaged 2.1.0 app; Linux/DGX Spark; two paired machines; PAIR
+launching cudaweb from cold via --pair-engine.
+
+
+LIMITS
+------
+  - Takes the LM Studio slot on machines where registered.
+  - If PAIR stops an engine it adopted, it may terminate cudaweb itself.
+  - A PAIR port change made in PAIR's UI is overridden by the zz- file.
+  - Asking NVIDIA for a first-class "cudaweb" engine type removes all three.

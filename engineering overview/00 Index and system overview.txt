@@ -1,0 +1,95 @@
+CUDAWEB ENGINEERING OVERVIEW
+00 - INDEX AND SYSTEM OVERVIEW
+============================================================================
+Version described: cudaweb 2.1.0 (September 2026)
+Source of truth:   Desktop\cudaweb\cudawebalpha\client     (desktop app)
+                   Desktop\cudaweb\cudawebalpha\cudawebDC  (distributed engine)
+                   Desktop\cudaweb\cudawebalpha\linkdout-backend
+                   Desktop\cudaweb\cudawebalphaL           (Linux build workspace)
+
+These documents are written for two audiences: engineers assessing the
+system, and whoever brings up the Linux version. Each file covers one area,
+says what it does, where the code is, how it talks to the rest, and what is
+known not to work. Statements about behaviour are what the code does as of
+2.1.0; anything not yet verified on real hardware says so.
+
+
+DOCUMENTS
+---------
+  00  Index and system overview            (this file)
+  01  Software guidance for contracts      plain-language scope, obligations, limits
+  02  Desktop application                  Electron + Next.js shell
+  03  Python runtime and bootstrap         how the ML environment is installed
+  04  Distributed inference (cudawebDC)    coordinator, block server, gateway
+  05  Networking, ports and Tailscale      every port, every address decision
+  06  Enrollment, identity and security    how machines are admitted and trusted
+  07  Model storage and resolution         where models live on each OS
+  08  NVIDIA PAIR integration              cudaweb as a PAIR engine and client
+  09  LLM providers and the OpenAI API     how anything talks to a model
+  10  Datasets, fine-tuning and export     documents -> dataset -> LoRA -> GGUF/Ollama
+  11  LinkdOut                             shared servers, invites, profiles
+  12  Documents and peer file transfer     no cloud storage, by design
+  13  Build and packaging                  Windows installer, Linux deb/AppImage, arm64
+  14  Linux and DGX Spark                  everything specific to Linux
+  15  Diagnostics and logs                 where to look when something fails
+  16  Known limitations and risks          the honest list
+
+
+WHAT CUDAWEB IS
+---------------
+A desktop application for Windows and Linux (macOS builds exist from the
+project's origin) that turns NVIDIA-equipped machines a person or organization
+already owns into one private AI workshop:
+
+  - download open-weight models from Hugging Face
+  - run them on one machine, or split one model's layers across several
+    machines and serve it as a single OpenAI-compatible endpoint
+  - generate training datasets from the user's own documents
+  - fine-tune (LoRA / QLoRA) locally on that data
+  - export the result as GGUF for Ollama, or keep the merged Hugging Face copy
+  - share compute and models with other people's machines over a Tailscale
+    overlay, not only the local network
+  - act as an engine for NVIDIA PAIR, so every PAIR device can use what
+    cudaweb serves
+
+
+THE PIECES, AND HOW THEY TALK
+-----------------------------
+
+   user's browser window (Electron renderer)
+        |  http://localhost:1717
+        v
+   +---------------------------- cudaweb.exe / cudaweb (Electron main) ----+
+   |  Next.js server on 0.0.0.0:1717  - UI, API routes, peer data plane    |
+   |  coordinator proxy 0.0.0.0:31330 -> 127.0.0.1:31329                   |
+   |  PAIR engine adapter 127.0.0.1:31334                                  |
+   |  node heartbeat, power guard, download manager, runtime supervisor    |
+   +----------+-------------------+-------------------+--------------------+
+              |                   |                   |
+       python coordinator   python block server   python gateway     python LinkdOut
+       127.0.0.1:31329      127.0.0.1:31333       127.0.0.1:31331    127.0.0.1:8100
+       (membership,         (this machine's       (tokenizer, LM     (servers, invites,
+        placement)           share of layers)      head, sampling)    feed, profiles)
+
+   Other machines reach this one ONLY on 1717 (data) and 31330 (coordinator).
+   Everything Python binds loopback; the app forwards to it. See 05.
+
+   External services:
+     api.alphaweb.space   sign-in, organizations, membership (control plane)
+     huggingface.co       model downloads
+     download.pytorch.org, pypi.org   first-run runtime install
+     NVIDIA PAIR (local)  optional; see 08
+
+
+REPOSITORY LAYOUT (client)
+--------------------------
+  app/            Next.js pages and API routes (compiled into .next at build)
+  components/     React UI
+  lib/            shared JS used by routes and by Electron main
+  electron/       main process: main.js and modules/
+  python/         services (training, conversion, local worker), requirements
+  scripts/        build and bootstrap scripts
+  build/          installer.nsh (Windows), deb/postinst+prerm (Linux)
+  prisma/         SQLite schema; the database lives in userData
+  bootstrap.ps1 / bootstrap.sh   first-run runtime installers
+  build-config.yaml              Python/runtime configuration per platform

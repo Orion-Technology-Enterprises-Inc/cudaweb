@@ -151,7 +151,7 @@ mkdir -p "$RUNTIME_DIR"
 
 # Attempt to automatically install Python (platform-specific)
 install_python() {
-    log_info "Attempting to automatically install Python 3.8+..." >&2
+    log_info "Attempting to automatically install Python 3.12+..." >&2
     
     if [[ "$OSTYPE" == "darwin"* ]]; then
         # macOS: Try Homebrew first
@@ -179,10 +179,27 @@ install_python() {
         
     elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
         # Linux: Try package managers
+        # The app runs this with no terminal attached, so `sudo` can never ask
+        # for a password - it would sit on the prompt until the watchdog killed
+        # the install. `sudo -n` succeeds only when no password is needed
+        # (root, or NOPASSWD), and otherwise fails at once so the manual
+        # instructions are shown instead.
+        if [ "$(id -u)" -eq 0 ]; then
+            SUDO=""
+        elif sudo -n true 2>/dev/null; then
+            SUDO="sudo -n"
+        else
+            log_warn "Installing Python needs administrator rights, and there is no terminal to ask for a password." >&2
+            log_info "Run this in a terminal, then restart cudaweb:" >&2
+            log_info "  sudo apt-get install -y python3 python3-venv python3-pip   (Ubuntu / DGX OS)" >&2
+            return 1
+        fi
+
         if command -v apt-get > /dev/null 2>&1; then
             log_info "Found apt-get, attempting to install Python..." >&2
-            log_warn "This requires sudo privileges. You may be prompted for your password." >&2
-            if sudo apt-get update && sudo apt-get install -y python3 python3-pip python3-venv; then
+            # python3-venv is what Ubuntu 24.04 / DGX OS 7 leave out: python3
+            # exists but `python3 -m venv` fails without it.
+            if $SUDO apt-get update && $SUDO apt-get install -y python3 python3-pip python3-venv; then
                 log_info "Python installed successfully via apt-get" >&2
                 if command -v python3 > /dev/null 2>&1; then
                     echo "python3"
@@ -193,8 +210,7 @@ install_python() {
             fi
         elif command -v yum > /dev/null 2>&1; then
             log_info "Found yum, attempting to install Python..." >&2
-            log_warn "This requires sudo privileges. You may be prompted for your password." >&2
-            if sudo yum install -y python3 python3-pip; then
+            if $SUDO yum install -y python3 python3-pip; then
                 log_info "Python installed successfully via yum" >&2
                 if command -v python3 > /dev/null 2>&1; then
                     echo "python3"
@@ -205,8 +221,7 @@ install_python() {
             fi
         elif command -v dnf > /dev/null 2>&1; then
             log_info "Found dnf, attempting to install Python..." >&2
-            log_warn "This requires sudo privileges. You may be prompted for your password." >&2
-            if sudo dnf install -y python3 python3-pip; then
+            if $SUDO dnf install -y python3 python3-pip; then
                 log_info "Python installed successfully via dnf" >&2
                 if command -v python3 > /dev/null 2>&1; then
                     echo "python3"
@@ -311,14 +326,15 @@ main() {
     
     # Run with output streaming - stdout streams through (for UI), stderr also streams but captured for error checking
     # Use unbuffered output to ensure real-time streaming. When using Electron as Node, set ELECTRON_RUN_AS_NODE=1
+    #
+    # `cmd || BOOTSTRAP_EXIT=$?` and NOT `if ! cmd; then BOOTSTRAP_EXIT=$?`.
+    # Inside `if !`, $? is the status of the negation - always 0 - so every
+    # failed install on Linux was reported as "Bootstrap completed
+    # successfully" and the missing-Python branch below could never run.
     if [ -n "$RUN_WITH_ELECTRON_AS_NODE" ]; then
-        if ! ELECTRON_RUN_AS_NODE=1 "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE" 2> >(tee "$BOOTSTRAP_STDERR" >&2); then
-            BOOTSTRAP_EXIT=$?
-        fi
+        ELECTRON_RUN_AS_NODE=1 "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE" 2> >(tee "$BOOTSTRAP_STDERR" >&2) || BOOTSTRAP_EXIT=$?
     else
-        if ! "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE" 2> >(tee "$BOOTSTRAP_STDERR" >&2); then
-            BOOTSTRAP_EXIT=$?
-        fi
+        "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE" 2> >(tee "$BOOTSTRAP_STDERR" >&2) || BOOTSTRAP_EXIT=$?
     fi
     
     # Read captured stderr for error checking
@@ -334,7 +350,7 @@ main() {
         if [ -z "$PYTHON_CMD" ]; then
             log_error "Failed to automatically install Python"
             log_error ""
-            log_error "Please install Python 3.8+ manually:"
+            log_error "Please install Python 3.12+ manually:"
             if [[ "$OSTYPE" == "darwin"* ]]; then
                 log_error "  macOS: brew install python@3.11"
                 log_error "  Or download from: https://www.python.org/downloads/macos/"
@@ -359,12 +375,13 @@ main() {
             
             # Now try bootstrap again (use same runner as initial run: Electron as Node or NODE_CMD)
             log_info "Retrying bootstrap with installed Python..."
+            # `|| EXIT_CODE=$?` so `set -e` does not exit before the result is read.
+            EXIT_CODE=0
             if [ -n "$RUN_WITH_ELECTRON_AS_NODE" ]; then
-                ELECTRON_RUN_AS_NODE=1 "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE"
+                ELECTRON_RUN_AS_NODE=1 "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE" || EXIT_CODE=$?
             else
-                "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE"
+                "$NODE_CMD" "$BOOTSTRAP_CORE" --log-file "$LOG_FILE" || EXIT_CODE=$?
             fi
-            EXIT_CODE=$?
             
             if [ $EXIT_CODE -eq 0 ]; then
                 log_info "Bootstrap completed successfully!"

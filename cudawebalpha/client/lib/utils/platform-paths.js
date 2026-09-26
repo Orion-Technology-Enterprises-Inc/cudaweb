@@ -126,6 +126,55 @@ function getCacheDirectory() {
   }
 }
 
+/**
+ * Every directory a downloaded model can sit in on THIS machine, best first.
+ *
+ * The one list that cudawebDC placement, the block server, the local worker
+ * and model deletion must all agree on. Four copies of it used to fall back to
+ * ~/AppData/Roaming on every platform, so on Linux - where Electron's userData
+ * is ~/.config/cudaweb and the download manager writes there - a node told the
+ * coordinator it did not have a model that was plainly on its disk, and every
+ * placement that included it was refused.
+ *
+ * @param {string} [userDataDir] Electron's app.getPath('userData'), when the
+ *   caller has it; otherwise CUDAWEB_USER_DATA is used.
+ * @returns {string[]}
+ */
+function getDownloadedModelRoots(userDataDir) {
+  const homeDir = os.homedir();
+  const roots = [];
+  const add = (dir) => {
+    if (dir && !roots.includes(path.normalize(dir))) roots.push(path.normalize(dir));
+  };
+
+  const primary = userDataDir || process.env.CUDAWEB_USER_DATA;
+  if (primary) add(path.join(primary, 'models', 'downloaded'));
+
+  const bases = [];
+  if (process.platform === 'win32') {
+    bases.push(process.env.APPDATA || path.join(homeDir, 'AppData', 'Roaming'));
+  } else if (process.platform === 'darwin') {
+    bases.push(path.join(homeDir, 'Library', 'Application Support'));
+  } else {
+    // Electron's userData on Linux is XDG_CONFIG_HOME; older Python helpers
+    // wrote under XDG_DATA_HOME. Both are searched.
+    bases.push(process.env.XDG_CONFIG_HOME || path.join(homeDir, '.config'));
+    bases.push(process.env.XDG_DATA_HOME || path.join(homeDir, '.local', 'share'));
+  }
+  for (const base of bases) {
+    for (const appName of ['cudaweb', 'cudaweb-client']) {
+      add(path.join(base, appName, 'models', 'downloaded'));
+    }
+  }
+
+  // Anything transformers pulled on its own.
+  if (process.env.HF_HUB_CACHE) add(process.env.HF_HUB_CACHE);
+  if (process.env.HF_HOME) add(path.join(process.env.HF_HOME, 'hub'));
+  add(path.join(homeDir, '.cache', 'huggingface', 'hub'));
+
+  return roots;
+}
+
 module.exports = {
   APP_NAME_VARIANTS,
   getUserDataDirForApp,
@@ -133,6 +182,7 @@ module.exports = {
   getModelsDirectory,
   getCacheDirectory,
   getUserDataDirectory,
-  getPythonServicesPath
+  getPythonServicesPath,
+  getDownloadedModelRoots
 };
 

@@ -2,10 +2,26 @@
 # CudaWeb .deb pre-remove: undo what postinst added.
 set -e
 
+PORTS="1717 31330"
+SOURCES="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10"
+
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+    for port in $PORTS; do
+        for src in $SOURCES; do
+            ufw delete allow from "$src" to any port "$port" proto tcp >/dev/null 2>&1 || true
+        done
+    done
+    # Rules written by builds before 2026-09 opened these to any source.
     for port in 31330 31331 31332; do
         ufw delete allow "$port"/tcp >/dev/null 2>&1 || true
     done
+elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+    for port in $PORTS; do
+        for src in $SOURCES; do
+            firewall-cmd --permanent --remove-rich-rule="rule family=ipv4 source address=$src port port=$port protocol=tcp accept" >/dev/null 2>&1 || true
+        done
+    done
+    firewall-cmd --reload >/dev/null 2>&1 || true
 fi
 
 exit 0

@@ -1,0 +1,56 @@
+CUDAWEB ENGINEERING OVERVIEW
+07 - MODEL STORAGE AND RESOLUTION
+============================================================================
+
+WHERE MODELS ARE DOWNLOADED
+---------------------------
+electron/modules/download-manager.js writes Hugging Face checkpoints to
+
+  <userData>/models/downloaded/<org>/<name>
+    Windows  %APPDATA%\cudaweb\models\downloaded
+    Linux    ~/.config/cudaweb/models/downloaded
+    macOS    ~/Library/Application Support/cudaweb/models/downloaded
+
+State survives restarts (userData/download-state.json). The app never
+downloads a model on another person's machine without a request; cudawebDC
+can ASK a peer to fetch one (/api/cudawebdc/models/request).
+
+
+RESOLVING A MODEL ID
+--------------------
+A cluster request carries a model id ("Qwen/Qwen3-4B"), never a path - a path
+is a fact about one computer. Every node resolves it locally against the SAME
+ordered list of roots. If two parts of the system disagree, a valid placement
+fails with "node does not have this model" for a model plainly on its disk.
+
+2.1.0 has one list, in one place:
+  JS      lib/utils/platform-paths.js  getDownloadedModelRoots()
+  Python  cudawebDC/src/cudawebdc/model_store.py  model_roots()
+  Order:
+    1. CUDAWEB_MODEL_ROOTS (set by the app for its Python children)
+    2. <userData>/models/downloaded       (CUDAWEB_USER_DATA)
+    3. per platform, for app names cudaweb and cudaweb-client:
+         Windows  %APPDATA%
+         Linux    $XDG_CONFIG_HOME (~/.config) and $XDG_DATA_HOME (~/.local/share)
+         macOS    ~/Library/Application Support
+    4. HF_HUB_CACHE, $HF_HOME/hub, ~/.cache/huggingface/hub
+  Callers: electron/modules/swarm.js (passes CUDAWEB_MODEL_ROOTS to Python),
+  lib/cudawebdc/modelPaths.js (load, chat), the model delete route.
+
+  Before 2.1.0 four JS copies and the Python fallback used %APPDATA% on every
+  platform - on Linux a directory that does not exist. This is the second
+  reason Linux nodes failed placement (the first is in 05).
+  Regression tests: cudawebDC/tests/test_linux_node_paths.py.
+
+A directory counts as a model when it has config.json and at least one
+.safetensors/.bin/.pt/.pth/.gguf. Resolution never falls back to downloading.
+
+
+RULES
+-----
+  - A model used across the cluster must be downloaded on EVERY participating
+    machine under the same id.
+  - Deletion (app/api/models/local-huggingface/delete) only removes a
+    directory that resolves inside one of these roots.
+  - Trained models live with their training task (see 10); GGUF exports for
+    Ollama sit beside them.

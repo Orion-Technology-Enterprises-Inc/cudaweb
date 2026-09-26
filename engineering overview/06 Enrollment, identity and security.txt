@@ -1,0 +1,58 @@
+CUDAWEB ENGINEERING OVERVIEW
+06 - ENROLLMENT, IDENTITY AND SECURITY
+============================================================================
+
+IDENTITY
+--------
+People sign in against the alphaweb control plane (NEXT_PUBLIC_API_URL,
+https://api.alphaweb.space/api/v1). It owns accounts, organizations,
+membership and billing. cudaweb owns capability: whether a person is a
+cudaweb admin (LinkdOut org/admins), which machines are nodes, what they run.
+An organization role is not the same as cudaweb admin.
+
+
+MACHINE ENROLLMENT
+------------------
+  1. The coordinator machine holds an admin token
+     (userData/coordinator/admin-token), created at app start, never sent
+     off the machine except to its own coordinator.
+  2. An admin mints a code (app/api/cudawebdc/enroll). Node codes are
+     single-use and expiring and land the node PENDING until approved;
+     member codes are reusable and land ONLINE.
+  3. The joining machine calls app/api/cudawebdc/join, which probes its own
+     hardware (GPUs, VRAM) and POSTs /v1/enroll to each published coordinator
+     address in turn. A refusal (bad/used/expired code) stops the attempt.
+  4. The coordinator returns a node id and node token. The app stores them in
+     userData/cudawebdc-node.json; the main process heartbeats with them at
+     the interval the coordinator advertises (SUSPECT after 6 missed, DOWN
+     after 24).
+
+  POST /v1/enroll is unauthenticated by necessity - the code IS the
+  credential. /v1/health and /v1/nodes are readable and carry no secrets.
+  Mutations need the admin token; heartbeats need the node token.
+
+
+WHAT IS PROTECTED, AND BY WHAT
+------------------------------
+  - Network scope: only 1717 and 31330 accept outside connections, and the
+    installers scope them to private ranges + Tailscale.
+  - Transport: plain HTTP between nodes. Confidentiality comes from the
+    network - use Tailscale (WireGuard) across untrusted networks.
+  - Documents served peer to peer are authorised by asking the control plane,
+    not by caller IP (an earlier IP check granted nothing; see 12).
+  - LinkdOut joins send the caller's alphaweb bearer token to the host the
+    person named in the invite; the host is never taken from a response, is
+    validated as host:port, and the UI names it before confirming (see 11).
+  - /api/pair POST (writes PAIR's config) answers only callers on this
+    machine, using the socket address stamped by electron/modules/server.js.
+  - The PAIR engine adapter (31334) and all Python services bind loopback.
+
+
+WHAT IS NOT PROTECTED
+---------------------
+  - Many API routes on 1717 do not check the caller; they rely on network
+    scope. Treat 1717 as reachable by anyone on the same private network or
+    tailnet. A full per-route authorization review has not been done.
+  - Activations exchanged during split inference are derived from users'
+    prompts; any enrolled node can observe what passes through it.
+  - No per-node certificates or mutual TLS inside cudaweb itself.

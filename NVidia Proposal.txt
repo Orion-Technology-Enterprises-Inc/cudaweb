@@ -1,0 +1,841 @@
+================================================================================
+INSTRUCTIONS FOR GOOGLE GEMINI
+BUILD A PRESENTATION DECK: "CUDAWEB FOR NVIDIA PAIR"
+================================================================================
+
+Prepared by: Orion Technology Enterprises
+Purpose:     Source instructions for Gemini (Google Slides / Gemini Canvas) to
+             generate a pitch deck to be delivered to NVIDIA.
+Audience of
+the deck:    NVIDIA product and partnership leads for Personal AI Router
+             (PAIR) and the AI-on-RTX developer ecosystem.
+
+
+--------------------------------------------------------------------------------
+0. HOW TO USE THIS DOCUMENT
+--------------------------------------------------------------------------------
+
+Everything below is an instruction to you, Gemini. Build one presentation
+deck. Follow the slide order exactly. Each slide block gives you:
+
+    TITLE       the headline that goes on the slide
+    GOAL        what the slide has to accomplish for the audience
+    ON SLIDE    the actual content - keep it short, this is a spoken deck
+    SPEAKER     the notes pane content
+    VISUAL      what to draw or lay out
+
+Do not merge slides. Do not add slides that are not listed. Do not pad the
+deck with filler. Total deck length: 18 slides.
+
+
+--------------------------------------------------------------------------------
+1. CONTEXT YOU NEED BEFORE YOU START
+--------------------------------------------------------------------------------
+
+WHAT NVIDIA PAIR IS
+    NVIDIA Personal AI Router (PAIR) is beta software that unifies multiple
+    local machines into a single personal AI inference cluster, exposed as one
+    local endpoint that apps and agent workflows call. It discovers compatible
+    machines on the network, pools them, and routes inference across them so a
+    busy workflow can use idle compute on another node regardless of that
+    node's operating system. Prompts, files and agent context stay on the
+    user's local network.
+
+    Reference: https://www.nvidia.com/en-us/ai-on-rtx/personal-ai-router/
+
+    Supported devices: GeForce RTX 20 Series and newer, DGX Spark / GB10,
+    Mac M4 or newer. Windows 11, DGX OS, Ubuntu, macOS.
+
+    PAIR today routes to exactly two local inference backends:
+        - Ollama
+        - LM Studio  (https://lmstudio.ai)
+
+THE ASK
+    Add cudaweb as a third supported backend in PAIR - positioned as the
+    alternative to LM Studio for users who need more than chat.
+
+WHAT CUDAWEB IS (use this language)
+    CudaWeb turns the NVIDIA-equipped Windows and Linux machines an
+    organization already owns into a single private inference AND fine-tuning
+    cluster. It pulls open-weight models from Hugging Face, splits them across
+    machines, and serves the assembled model over an OpenAI-compatible API on
+    the customer's own network. It also generates training datasets from the
+    customer's own documents, fine-tunes models on that data locally, and
+    shares the resulting models across sites over a Tailscale overlay.
+
+    CudaWeb is a desktop application (Electron + Next.js front end, Python
+    distributed engine) shipped as a single Windows installer. It was proven
+    first on Apple Silicon; the NVIDIA/CUDA engine is the product being
+    presented here.
+
+PLATFORM FACTS - use these exactly, do not extrapolate
+    Shipping today:
+        - Windows x64 installer (primary distribution)
+        - Linux x64, as .deb and AppImage
+        - macOS, universal binary (arm64 and x64) - the Apple Silicon origin
+    The distributed engine enrols Linux and Windows machines with NVIDIA GPUs
+    into one cluster, so a Linux workstation and a Windows laptop already join
+    the same swarm.
+
+    DGX Spark / GB10 runs DGX OS on Grace, which is arm64. The current Linux
+    build is x64. An arm64 Linux target is a build-configuration and
+    aarch64-wheel exercise, not an architectural one - the codebase already
+    ships an arm64 binary on macOS. Present it that way and no other way.
+
+        [STATUS: confirm whether an arm64 DGX OS build exists, is in progress,
+        or is scoped-only, and state that status honestly on slides 13 and 15.
+        Do not let any slide imply cudaweb runs on DGX Spark today unless it
+        does. - TO FILL]
+
+THE STRATEGIC ARGUMENT - carry this thread through the whole deck
+    Ollama and LM Studio are consumption tools. They run a model someone else
+    made. Every hour a user spends in them is an hour of inference.
+
+    CudaWeb is a production tool. It makes models. Making a model burns
+    vastly more GPU-hours than running one, it requires more VRAM than running
+    one, and it gives the user a reason to buy a second RTX machine instead of
+    a second cloud subscription.
+
+    PAIR with only Ollama and LM Studio is a router for chat. PAIR with
+    cudaweb is a router for an AI workshop. That is the pitch.
+
+
+--------------------------------------------------------------------------------
+2. DESIGN AND TONE DIRECTION
+--------------------------------------------------------------------------------
+
+TONE
+    Engineer to engineer. Confident, specific, zero hype. NVIDIA reviewers see
+    hundreds of partner decks; the ones that land are concrete. No "leverage",
+    no "revolutionize", no "game-changing". Short declarative sentences.
+
+VISUAL SYSTEM
+    - 16:9. Dark background (near-black, #0B0F0C or similar) with NVIDIA green
+      (#76B900) as the single accent. White and mid-grey type.
+    - One idea per slide. Maximum six lines of body text per slide.
+    - Body type no smaller than 18pt. Headlines 32-40pt.
+    - Use real diagrams, not stock photography. Never use clip-art robots or
+      generic "AI brain" imagery.
+    - Every comparison is a table or a matrix, never a paragraph.
+    - Put the cudaweb logo bottom-left and slide number bottom-right on every
+      slide except the title.
+
+CLAIM DISCIPLINE - IMPORTANT
+    Do not invent benchmark numbers, customer counts, revenue figures, or
+    named NVIDIA contacts. Where the deck needs a measured number, insert a
+    visible placeholder in square brackets, for example:
+
+        [BENCHMARK: tokens/sec, 70B Q4 across 4x RTX 4090 laptops - TO FILL]
+
+    Collect every placeholder onto the final speaker-notes list so the
+    presenter knows exactly what must be measured before this deck ships.
+    A deck with three honest placeholders is stronger than a deck with three
+    invented numbers in front of the company that builds the GPUs.
+
+
+--------------------------------------------------------------------------------
+3. SLIDE-BY-SLIDE BUILD INSTRUCTIONS
+--------------------------------------------------------------------------------
+
+================================================================================
+SLIDE 1 - TITLE
+================================================================================
+TITLE
+    CudaWeb: The Production Backend for NVIDIA PAIR
+
+ON SLIDE
+    Subtitle: Dataset generation, local fine-tuning, and cross-site model
+    sharing - as a first-class PAIR backend.
+    Presented by Orion Technology Enterprises
+    [DATE]
+
+VISUAL
+    Full-bleed dark slide. A single thin green line rendering the shape of the
+    pitch: three machine icons -> one endpoint -> one model. No photography.
+
+SPEAKER
+    One sentence of who you are, then straight to slide 2. Do not spend more
+    than thirty seconds here.
+
+
+================================================================================
+SLIDE 2 - THE ASK, STATED FIRST
+================================================================================
+TITLE
+    The Ask
+
+GOAL
+    Never make a partner guess what you want. Put it on slide two.
+
+ON SLIDE
+    1. Add cudaweb as a supported inference backend in PAIR, alongside
+       Ollama and LM Studio.
+    2. Position it as the alternative to LM Studio for users who need to
+       build models, not only run them.
+    3. Give us the PAIR backend integration spec and a beta slot.
+
+    What NVIDIA gets: a PAIR user who fine-tunes buys more RTX, not more
+    cloud credits.
+
+VISUAL
+    Three numbered rows, generous white space. The last line in green, set
+    apart.
+
+SPEAKER
+    Say the ask out loud, verbatim, then say: "The rest of this deck is why."
+
+
+================================================================================
+SLIDE 3 - WHAT PAIR SOLVES TODAY
+================================================================================
+TITLE
+    PAIR Already Solved the Hard Part
+
+GOAL
+    Show you understand and respect their product before you critique its
+    backend list. This buys credibility for slide 4.
+
+ON SLIDE
+    - One local endpoint for every AI app and agent workflow
+    - Discovers and pools RTX, DGX Spark and Apple silicon on the same network
+    - Routes a busy workflow onto idle compute on another node
+    - Prompts, files and context never leave the local network
+
+VISUAL
+    Redraw PAIR's own architecture faithfully: apps on the left, the PAIR
+    endpoint in the middle, a row of heterogeneous nodes on the right.
+    Label the backend layer "Ollama | LM Studio" - and leave a visibly empty
+    third slot. Do not put cudaweb in it yet. The empty slot is the setup for
+    the next slide.
+
+SPEAKER
+    "Routing and discovery are the hard parts and PAIR has them. What sits
+    behind the router is what we want to talk about."
+
+
+================================================================================
+SLIDE 4 - WHERE THE CURRENT BACKENDS STOP
+================================================================================
+TITLE
+    Both Current Backends Do the Same One Thing
+
+GOAL
+    Define the gap without attacking Ollama or LM Studio. They are good tools.
+    They are just the same category of tool.
+
+ON SLIDE
+    Ollama and LM Studio are both excellent model runners.
+
+    Neither can:
+    - Turn a company's own documents into a training dataset
+    - Fine-tune a model on that dataset
+    - Pool VRAM across machines to hold a model too large for any one GPU
+    - Reach a machine that is not on the same Wi-Fi
+
+    PAIR has two backends in one category and none in the other.
+
+VISUAL
+    Two identical grey boxes labelled Ollama and LM Studio sitting inside one
+    bracket labelled "RUN A MODEL". Beside it, a second empty bracket labelled
+    "MAKE A MODEL" with nothing in it.
+
+SPEAKER
+    Be explicit and generous: "We are not here to replace LM Studio. A user who
+    wants to chat with Llama should use LM Studio. We are the backend for the
+    user who needs the model to know something LM Studio's models do not."
+
+
+================================================================================
+SLIDE 5 - WHAT CUDAWEB IS
+================================================================================
+TITLE
+    CudaWeb in One Sentence
+
+ON SLIDE
+    CudaWeb turns the NVIDIA machines an organization already owns into a
+    single private cluster that generates datasets, fine-tunes open-weight
+    models, and serves them over an OpenAI-compatible API.
+
+    - One Windows installer. No Docker, no Kubernetes, no ML platform team.
+    - Pulls open-weight models directly from Hugging Face.
+    - Serves an OpenAI-compatible endpoint - the same interface PAIR already
+      speaks to.
+
+VISUAL
+    Four-stage horizontal pipeline, green arrows:
+        DOCUMENTS -> DATASET -> FINE-TUNED MODEL -> OPENAI-COMPATIBLE ENDPOINT
+    Under the last stage, a small callout: "this is where PAIR plugs in."
+
+SPEAKER
+    Emphasise that the last box is an interface PAIR already integrates with,
+    so the integration surface is small.
+
+
+================================================================================
+SLIDE 6 - PILLAR ONE: DATASET GENERATION
+================================================================================
+TITLE
+    Pillar 1 - Your Documents Become a Dataset
+
+GOAL
+    This is the single biggest differentiator. Give it a full slide and make
+    it concrete.
+
+ON SLIDE
+    Ingest: PDF, EPUB, text and image sources, processed locally.
+
+    The pipeline, all on the user's own GPU:
+    - Chunk documents and distil candidate questions
+    - Generate and enhance answers against the source material
+    - Build multi-turn conversations, not just single Q&A pairs
+    - Optimise chain-of-thought traces for reasoning models
+    - Auto-label, tag and clean; then score the dataset before you train on it
+    - Vision pipeline for image-based Q&A and multimodal datasets
+
+    Export to standard training formats. Nothing is uploaded anywhere.
+
+VISUAL
+    Vertical pipeline of labelled stages on the left; on the right, a small
+    before/after: a page of a PDF on one side, three JSONL training records on
+    the other. Make the records legible - realism sells this slide.
+
+SPEAKER
+    The point to land: this is the step that everyone else assumes you already
+    did. Every "fine-tune your own model" tool starts at "upload your dataset."
+    Almost nobody has a dataset. CudaWeb starts one step earlier, and that step
+    is itself GPU work that runs on RTX.
+
+    [PLACEHOLDER: name one real customer-shaped example - e.g. an engineering
+    firm's standards library, a clinic's protocol documents - TO FILL]
+
+
+================================================================================
+SLIDE 7 - PILLAR TWO: LOCAL TRAINING AND FINE-TUNING
+================================================================================
+TITLE
+    Pillar 2 - Fine-Tune on the Machine Under the Desk
+
+ON SLIDE
+    - QLoRA and adapter-based fine-tuning on consumer RTX VRAM
+    - Full job lifecycle in the app: configure, launch, watch live loss and
+      metrics, stop, resume, manage disk
+    - Trained models load straight back into the same app for evaluation
+    - Merge adapters and export to GGUF with the bundled converter - the
+      output runs anywhere, including in Ollama and LM Studio
+    - Training data, base weights and resulting adapters never leave the
+      premises
+
+VISUAL
+    Screenshot-style mock of the training view: a live loss curve, an epoch
+    counter, a VRAM gauge. Beside it, a short arrow to a "trained models"
+    shelf. Keep chrome minimal so it reads as a product, not a screenshot.
+
+SPEAKER
+    The economic line to say out loud: "Inference is minutes of GPU time.
+    Fine-tuning is hours to days of GPU time, repeatedly, on the same desk.
+    A PAIR user who fine-tunes is a materially different customer for NVIDIA
+    than a PAIR user who chats."
+
+    [PLACEHOLDER: typical fine-tune wall-clock on a single RTX 4090 for a 7B
+    QLoRA run at N examples - TO FILL]
+
+
+================================================================================
+SLIDE 8 - PILLAR THREE: TAILSCALE, BEYOND THE LAN
+================================================================================
+TITLE
+    Pillar 3 - The Cluster Does Not Have to Be in One Building
+
+GOAL
+    This directly extends PAIR's own reach. Frame it as an extension of their
+    roadmap, not a criticism of their design.
+
+ON SLIDE
+    PAIR pools the machines on one local network. Real organizations are not
+    on one local network.
+
+    CudaWeb nodes find each other over a managed overlay - Tailscale,
+    WireGuard, SD-WAN - and address each other by their overlay IP.
+
+    - A studio in Los Angeles and an office in Austin join the same cluster
+    - Traffic is encrypted, point to point, and never transits a vendor cloud
+    - A host decides how much of their machine the cluster may use
+    - Model and dataset sharing follows the same overlay
+
+    Same privacy promise as PAIR. Larger radius.
+
+VISUAL
+    A map-free abstraction: two building outlines, each holding three RTX
+    nodes, joined by one green encrypted tunnel into a single dashed boundary
+    labelled "one cluster." Explicitly label the tunnel "Tailscale / WireGuard
+    overlay - no vendor cloud in the path."
+
+SPEAKER
+    Anticipate the obvious question - "does that not break the privacy story?"
+    The answer: no, because the overlay is the customer's own, peer to peer,
+    and we never hold a relay. Say that before they ask it.
+
+
+================================================================================
+SLIDE 9 - PILLAR FOUR: POOLED VRAM, MODELS BIGGER THAN ONE GPU
+================================================================================
+TITLE
+    Pillar 4 - A Model Too Big for Any One Card
+
+GOAL
+    This is the argument that most directly justifies multi-GPU and multi-
+    machine RTX purchases. NVIDIA cares about this one.
+
+ON SLIDE
+    A 16 GB laptop RTX cannot hold a 70B model at any useful quantization.
+    Ten of them hold 160 GB.
+
+    CudaWeb splits open-weight transformers into per-layer blocks and places
+    those blocks across enrolled machines:
+    - Layer-level sharding with pipeline execution across nodes
+    - Coordinator plus block servers; an admin can place shards manually
+    - Vision-language and quantised models supported
+    - The assembled model is served as one OpenAI-compatible endpoint
+
+    Pooling is not a feature on this hardware. It is the reason the product
+    exists.
+
+VISUAL
+    A transformer stack drawn as horizontal layer bands, colour-blocked by
+    which machine holds them, with the machines drawn underneath. One green
+    request arrow threading through all of them and returning as one response.
+
+SPEAKER
+    Tie it straight back to PAIR: "PAIR already pools machines to route whole
+    requests. We pool them to hold a single model. These compose - PAIR routes
+    to a cudaweb cluster that is itself larger than any node PAIR can see."
+
+    [PLACEHOLDER: measured tokens/sec and node count for a 70B-class model
+    across RTX laptops - TO FILL]
+
+
+================================================================================
+SLIDE 10 - PILLAR FIVE: SHARING WHAT YOU BUILT
+================================================================================
+TITLE
+    Pillar 5 - A Fine-Tuned Model Is Worth Sharing
+
+ON SLIDE
+    Once a team can make models, they need to hand them to each other.
+
+    - Named servers with invited, host-approved membership
+    - The host sets how much of their machine the server may use
+    - Invites carry the host address, so a member on another network can join
+    - A private server is invisible to non-members - not merely forbidden
+    - Roles and trust are checked live, not cached
+
+    Private by default. No public volunteer compute, and no model published to
+    a marketplace unless its owner says so.
+
+VISUAL
+    A small hub-and-spoke: one host machine, three invited members, each with
+    a clear trust state. Show one greyed-out stranger bouncing off the
+    boundary.
+
+SPEAKER
+    Make the point that this is the mechanism the robotics slides at the end
+    of this deck depend on. Flag it forward: "remember this slide."
+
+
+================================================================================
+SLIDE 11 - THE COMPARISON MATRIX
+================================================================================
+TITLE
+    CudaWeb vs. LM Studio vs. Ollama
+
+GOAL
+    The slide the audience will screenshot. Make it honest - concede the rows
+    where the others win. A matrix where you win every row is not believed.
+
+ON SLIDE
+    Build a table. Columns: Capability | Ollama | LM Studio | CudaWeb.
+    Use filled / half / empty circles, not the words yes and no.
+
+    Rows, in this order:
+        Run open-weight models locally .............. all three
+        OpenAI-compatible local endpoint ............ all three
+        Simple single-machine setup ................. Ollama and LM Studio
+                                                      lead here - concede it
+        Model catalogue breadth ..................... LM Studio leads -
+                                                      concede it
+        GGUF / quantised inference .................. all three
+        Dataset generation from documents ........... CudaWeb only
+        Local fine-tuning and training .............. CudaWeb only
+        Training job management and live metrics .... CudaWeb only
+        Merge and export to GGUF .................... CudaWeb only
+        VRAM pooling across machines ................ CudaWeb only
+        One cluster spanning RTX and DGX Spark ...... CudaWeb only
+        Cluster across sites via overlay network .... CudaWeb only
+        Team model sharing with trust controls ...... CudaWeb only
+        Organization roles and admin controls ....... CudaWeb only
+
+    Beneath the table, a single platform strip - not a scored row, just a
+    statement of where each one runs:
+
+        CudaWeb: Windows x64 - Linux x64 (deb, AppImage) - macOS universal
+                 DGX OS / arm64: [STATUS - TO FILL]
+
+VISUAL
+    Dense but readable table. Green fills for cudaweb, neutral grey for the
+    others. Do not use red anywhere - never make the incumbent backends look
+    like failures. Keep the platform strip visually separate from the scored
+    rows so it does not read as a claim about the other two products.
+
+SPEAKER
+    Say the concessions out loud before anyone reads them. "LM Studio is
+    easier to start with and has a better catalogue. That is real. We are the
+    backend you graduate to, not the backend you start with."
+
+    On the "RTX and DGX Spark in one cluster" row, set up slide 12: that row is
+    not a feature, it is the whole architecture. Do not make platform claims
+    about Ollama or LM Studio on DGX OS - you have not tested them and NVIDIA
+    knows the answer better than you do.
+
+
+================================================================================
+SLIDE 12 - WHY THIS IS GOOD FOR NVIDIA SPECIFICALLY
+================================================================================
+TITLE
+    What This Does for RTX and for DGX Spark
+
+GOAL
+    Every partnership deck must answer "what is in it for us" explicitly. Most
+    do not. This slide is why you get a second meeting. Make both halves of
+    the hardware case, because they are different arguments to different
+    buyers inside NVIDIA.
+
+ON SLIDE
+    Split the slide into two labelled halves.
+
+    LEFT - THE RTX CASE
+    - Fine-tuning consumes orders of magnitude more GPU-hours than inference,
+      on hardware the user already owns and will want more of.
+    - VRAM pooling turns "I need a bigger card" into "I need another machine."
+      It creates multi-GPU and multi-node demand from prosumers.
+    - Dataset generation is itself a sustained local GPU workload.
+    - It moves PAIR from a consumer chat utility to a small-business
+      production tool, which is where repeat hardware spend lives.
+
+    RIGHT - THE DGX SPARK CASE
+    - Spark is sold as the box you fine-tune on. CudaWeb is the application
+      layer that lets a team actually do it, with no ML platform staff.
+    - Spark's large coherent memory holds the models an RTX card cannot. In a
+      cudaweb cluster it takes the heavy blocks while RTX machines take the
+      rest - one heterogeneous cluster, not two separate fleets.
+    - One Spark becomes shared infrastructure: the whole office fine-tunes on
+      it over the overlay, from Windows laptops, without touching a cloud.
+    - It gives Spark a repeatable everyday workload beyond the initial demo,
+      which is what turns one evaluation unit into a departmental purchase.
+
+    Shared conclusion, across the bottom in green:
+    You cannot fine-tune on your own confidential documents in someone else's
+    data centre. That is a story no cloud router can copy.
+
+VISUAL
+    Two columns under one header. Beneath both, one small cluster diagram that
+    makes the heterogeneous point literally: one DGX Spark drawn holding a
+    wide band of transformer layers, three RTX laptops each holding a narrow
+    band, all inside one dashed cluster boundary, one endpoint coming out.
+
+    [PLACEHOLDER: substantiate the GPU-hour ratio between a year of chat and a
+    year of dataset generation plus fine-tuning, or cut the claim to a
+    qualitative one - TO FILL]
+
+SPEAKER
+    Slow down here. This is the slide the decision-maker in the room is
+    actually evaluating.
+
+    The framing that makes the DGX half land: "Spark is a fine-tuning machine
+    that most buyers do not yet have a workflow for. We are the workflow. And
+    because our cluster is heterogeneous, a Spark does not replace the RTX
+    machines a team already has - it makes them worth more."
+
+
+================================================================================
+SLIDE 13 - HOW THE INTEGRATION WORKS
+================================================================================
+TITLE
+    Integration Surface: Small
+
+GOAL
+    Remove the engineering objection. A partner that looks like work gets
+    declined.
+
+ON SLIDE
+    - CudaWeb already serves an OpenAI-compatible API on the local network -
+      the same contract PAIR consumes from Ollama and LM Studio.
+    - It advertises models, capacity and health over a local HTTP interface,
+      so PAIR can discover and route to it the way it does today.
+    - We will conform to whatever backend registration spec PAIR defines. We
+      are asking for the spec, not asking PAIR to change.
+
+    Platform coverage against PAIR's own device list:
+        RTX 20 Series and newer, Windows 11 ......... shipping (x64 installer)
+        RTX on Linux ................................ shipping (deb, AppImage)
+        DGX Spark / GB10 on DGX OS (arm64) .......... [STATUS - TO FILL]
+        Mac M4 and newer ............................ macOS universal build
+
+    Proposed milestones:
+    1. CudaWeb appears as a selectable backend in a PAIR beta build,
+       single-node, within [N] weeks of receiving the spec.
+    2. An arm64 DGX OS build, so a Spark can join a cudaweb cluster as a
+       first-class node - [N] weeks, and the one place we would welcome
+       NVIDIA's help with aarch64 CUDA wheels and DGX OS packaging.
+
+VISUAL
+    The slide-3 diagram again, unchanged - except the empty third backend slot
+    is now filled, in green, with cudaweb. Reusing the earlier diagram makes
+    the point without a word. Draw the node row beneath it as genuinely mixed:
+    RTX laptop, RTX workstation, DGX Spark, Mac.
+
+SPEAKER
+    The line that matters: "We are not asking NVIDIA to build anything. We are
+    asking for the integration spec and a beta slot."
+
+    Be straight about arm64. If the DGX OS build is not done, say so and say
+    what it needs. Asking NVIDIA for help with aarch64 packaging is a normal
+    partner request and it is far better than being caught claiming Spark
+    support you do not have. Do not read this row as shipping unless the
+    status line above says shipping.
+
+
+================================================================================
+SLIDE 14 - SECURITY, PRIVACY AND TRUST
+================================================================================
+TITLE
+    Privacy Is the Product, Not a Feature
+
+ON SLIDE
+    - Documents, datasets, base weights and trained adapters stay on machines
+      the customer owns.
+    - Cross-site traffic runs on the customer's own encrypted overlay. We
+      operate no relay and hold no customer model.
+    - Membership and roles are verified live against the control plane, so
+      revoking access takes effect in about a minute.
+    - Untrusted members get nothing - not a roster, not a feed, not a network
+      address. A private server does not confirm that it exists.
+    - Clean-room engineering policy: no third-party distributed-inference code
+      is vendored or depended on.
+
+    For an organization that wants one accountable machine, a DGX Spark is the
+    obvious anchor: the box that holds the corpus, runs the training jobs and
+    keeps the fine-tuned weights, with RTX machines contributing capacity to it
+    over the overlay and holding nothing permanently.
+
+VISUAL
+    A trust boundary diagram: one dashed perimeter around the customer's
+    machines, with every external arrow crossed out except the Hugging Face
+    model pull and the licence check. Draw the Spark inside the perimeter as a
+    slightly heavier node labelled "data and weights at rest," with the RTX
+    nodes labelled "compute only."
+
+SPEAKER
+    Regulated-industry buyers - medical imaging groups, clinical facilities,
+    legal, defence-adjacent engineering - are the ones who cannot use cloud
+    fine-tuning at all. That is the market PAIR cannot currently serve.
+
+    The anchor-node point is worth saying plainly to a compliance-minded buyer:
+    "one box you can point an auditor at" is often what actually unblocks the
+    purchase, and it happens to be a box NVIDIA sells.
+
+
+================================================================================
+SLIDE 15 - STATUS AND ROADMAP
+================================================================================
+TITLE
+    Where We Are
+
+GOAL
+    Be honest about maturity. NVIDIA will check.
+
+ON SLIDE
+    Shipping today:
+    - Windows x64 installer, end to end: ingest, dataset generation, training,
+      trained-model serving, GGUF export
+    - Linux x64 as deb and AppImage - the same application, not a cut-down
+      server build
+    - macOS universal build (arm64 and x64), where the product was proven
+    - OpenAI-compatible serving endpoint
+    - Distributed inference across enrolled Linux and Windows NVIDIA nodes,
+      including vision-language and quantised models
+    - Overlay-based cross-site clustering and invited team servers
+
+    In progress:
+    - arm64 build for DGX OS, so a DGX Spark joins as a first-class node
+      [STATUS: in progress or scoped - state which - TO FILL]
+    - Distributed fine-tuning across nodes
+    - Broader quantisation format coverage
+    - [STATUS: current beta scale - node counts, deployments - TO FILL]
+
+VISUAL
+    Two columns, shipping and in progress. Put the platform names in a small
+    monospace strip so the x64 / arm64 distinction is visible rather than
+    buried in prose. Do not use a Gantt chart.
+
+SPEAKER
+    State the in-progress items plainly. Partners trust a roadmap with an
+    honest "not yet" in it far more than one without.
+
+    The arm64 line is the one NVIDIA will probe. The honest answer, if it is
+    still the answer on the day: the Linux application ships x64 today, the
+    codebase already produces an arm64 binary on macOS, and what the DGX OS
+    target needs is aarch64 CUDA wheels and a packaging pass - not a rewrite.
+    Say that, and then ask them for the aarch64 packaging help you named on
+    slide 13.
+
+
+================================================================================
+SLIDE 16 - ROBOTICS AND OMNIVERSE: THE NEXT SURFACE
+================================================================================
+TITLE
+    Where This Goes Next: A Robot Is Just Another Node
+
+GOAL
+    Show NVIDIA that cudaweb's architecture extends onto their own robotics
+    stack - Jetson Orin, Omniverse, Isaac - and that the extension is natural
+    rather than opportunistic.
+
+ON SLIDE
+    A robot is a compute node with a camera, a map, and a job.
+
+    Everything in this deck applies to it unchanged:
+    - Dataset generation from what the fleet actually sees - logged runs,
+      camera frames, operator corrections - turns discarded telemetry into
+      training data.
+    - Local fine-tuning turns that data into a site-specific model: this
+      building's layout, this facility's rules, this operator's vocabulary.
+    - Overlay networking means a Jetson Orin in a hospital basement is a
+      cluster member, not an island. It can be reached, updated and given a
+      new model without shipping data to a vendor cloud.
+    - VRAM pooling means an Orin-class device does not have to hold the whole
+      model alone - it can lean on a workstation on the same overlay for the
+      heavy pass and keep the small, fast policy on board.
+
+    Omniverse closes the loop: simulate in Omniverse and Isaac, generate
+    synthetic training data from those runs, fine-tune locally in cudaweb,
+    deploy the adapter to the fleet, collect what happens, feed it back.
+
+VISUAL
+    Draw the loop as an actual cycle, four stations, green arrows:
+
+        OMNIVERSE / ISAAC SIM  ->  SYNTHETIC + FIELD DATASET
+                 ^                            |
+                 |                            v
+        FLEET TELEMETRY  <-  FINE-TUNED MODEL DEPLOYED TO ORIN
+
+    Label the two cudaweb-owned stations in green and the two NVIDIA-owned
+    stations in white. The visual argument is that the two halves already fit
+    together and nothing in the middle is missing.
+
+SPEAKER
+    Keep this framed as architecture, not as a product announcement. The claim
+    is that cudaweb's pipeline is the missing dataset-and-fine-tune half of a
+    loop NVIDIA already owns both ends of.
+
+    [PLACEHOLDER: confirm which Jetson / Orin modules are in scope, and whether
+    on-device inference or overlay-assisted inference is the first target,
+    before presenting - TO FILL]
+
+
+================================================================================
+SLIDE 17 - COLLABORATION: TGR AND THE ADIBOT FLEET
+================================================================================
+TITLE
+    A Live Collaboration Candidate: TGR
+
+GOAL
+    Turn the previous slide from a hypothetical into a named opportunity with
+    a real company already standing on NVIDIA's stack.
+
+ON SLIDE
+    TGR (https://tgr.co) builds ADIBOT autonomous UV-C disinfection robots -
+    the A1 and S1 - deployed across hospital systems and large facilities
+    including Kaiser Permanente, Texas Health Resources, HonorHealth, Scripps
+    and UT Health San Antonio.
+
+    Their stack already runs on NVIDIA - Orin-class compute on the robot, and
+    Omniverse in the development loop.
+
+    Why it is the right first robotics collaboration:
+    - Healthcare facilities cannot send floor-plan, occupancy or operational
+      data to a vendor cloud. Local-only dataset generation and fine-tuning is
+      a requirement, not a preference.
+    - Every site is different. A per-facility fine-tuned model is worth more
+      than one general model, and per-facility models only make economic sense
+      if training is cheap and local.
+    - A fleet spans buildings and cities, so model distribution needs an
+      overlay - exactly the mechanism on slides 8 and 10.
+    - Simulate a new facility in Omniverse, generate the dataset, fine-tune in
+      cudaweb, push the model to that site's robots over the overlay.
+
+    Proposed: a three-way pilot - NVIDIA, TGR, cudaweb - on one facility.
+
+VISUAL
+    Three-column layout:
+        NVIDIA   - Orin, Omniverse, Isaac
+        CUDAWEB  - dataset generation, fine-tuning, overlay model distribution
+        TGR      - ADIBOT fleet, facilities, field data
+    Green arrows between all three forming a triangle. Use TGR's own product
+    naming; do not invent robot model names beyond ADIBOT A1 and S1.
+
+SPEAKER
+    Be precise about the status of this relationship and do not overstate it.
+
+    [PLACEHOLDER: state the actual current status with TGR - introduced,
+    in discussion, or under agreement - before this deck is presented. Do not
+    imply a signed partnership that does not exist. TO FILL]
+
+
+================================================================================
+SLIDE 18 - CLOSE AND NEXT STEPS
+================================================================================
+TITLE
+    Next Steps
+
+ON SLIDE
+    Restate the ask in one line:
+        Add cudaweb as a PAIR backend - the one that makes models.
+
+    Three concrete next steps with owners:
+    1. NVIDIA shares the PAIR backend integration spec.
+    2. We deliver a working cudaweb-in-PAIR build for review in [N] weeks.
+    3. We scope the TGR robotics pilot in a follow-up session.
+
+    Contact: [NAME], Orion Technology Enterprises - [EMAIL] - [PHONE]
+
+VISUAL
+    Quiet slide. The ask in green, the three steps numbered beneath it, contact
+    details small at the bottom. No new information.
+
+SPEAKER
+    End on the request for the spec. Ask for a date before leaving the room.
+
+
+--------------------------------------------------------------------------------
+4. FINAL OUTPUT REQUIREMENTS
+--------------------------------------------------------------------------------
+
+1. Produce all 18 slides in the order given, with speaker notes populated in
+   the notes pane of each slide.
+
+2. Produce a final appendix page, not counted as slide 19, listing every
+   [PLACEHOLDER] and [TO FILL] marker in the deck with its slide number, so
+   the presenter has a single checklist of what must be measured, confirmed or
+   filled in before this is shown to NVIDIA.
+
+3. Keep the deck to 18 slides. If a slide will not fit the content, cut the
+   content - do not add a slide.
+
+4. Do not invent: benchmark figures, customer names beyond the TGR customers
+   listed here, NVIDIA employee names, dates, pricing, or partnership status.
+
+5. Deliver an editable Google Slides deck plus a PDF export.
+
+================================================================================
+END OF INSTRUCTIONS
+================================================================================

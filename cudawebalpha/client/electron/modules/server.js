@@ -101,6 +101,11 @@ async function startNextServer(port, app) {
     const server = http.createServer((req, res) => {
       // 记录请求日志
       console.log(`[Request] ${req.method} ${req.url}`);
+      // The caller's real address, for routes that must only answer this
+      // machine. Next route handlers cannot see the socket, and this port is
+      // open to peers, so it is stamped here - overwriting whatever a client
+      // sent under the same name.
+      req.headers["x-cudaweb-remote-address"] = req.socket?.remoteAddress || "";
       handle(req, res);
     });
 

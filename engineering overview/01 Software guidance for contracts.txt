@@ -1,0 +1,117 @@
+CUDAWEB ENGINEERING OVERVIEW
+01 - SOFTWARE GUIDANCE FOR CONTRACTS
+============================================================================
+Purpose: a plain-language description of what cudaweb is, what it connects
+to, what data moves where, and what it does not do - suitable as a technical
+annex for agreements with customers, partners or contractors. It describes
+cudaweb 2.1.0. It is not legal advice; counsel should adapt the wording.
+
+
+1. PRODUCT
+----------
+cudaweb is desktop software published by Orion Technology Enterprises. It is
+installed per user on Windows 10/11 (x64) and Linux (Ubuntu / DGX OS; x64 and
+arm64 builds made on the target architecture). It uses NVIDIA GPUs through
+the NVIDIA driver and a CUDA runtime it installs itself. Licence of the client
+source as declared in package.json: AGPL-3.0.
+
+
+2. WHAT RUNS ON THE CUSTOMER'S MACHINE
+--------------------------------------
+  - The cudaweb application (Electron + Next.js).
+  - A Python environment the application creates on first run in the user's
+    profile, containing PyTorch, Hugging Face libraries and related packages
+    (downloaded from pypi.org and download.pytorch.org).
+  - Background processes started by the application: coordinator, block
+    server, gateway and LinkdOut service (see 04, 11). They stop when the
+    application quits.
+  - A local SQLite database and local files (models, datasets, documents,
+    logs) under the user's profile. See 07, 12, 15.
+
+
+3. NETWORK CONNECTIONS
+----------------------
+Outbound, initiated by cudaweb:
+  a. api.alphaweb.space - sign-in, organization membership, roles.
+  b. huggingface.co - model downloads the user requests.
+  c. pypi.org, download.pytorch.org - first-run runtime install.
+  d. NVIDIA's driver service - only when the user asks cudaweb to fetch a
+     driver (Windows).
+  e. Other cudaweb machines in the same organization - on ports 1717 and
+     31330, over the local network or a Tailscale overlay.
+  f. A hosted model API (OpenAI-compatible) - only if the user configures one
+     in API Manager, and only to the address they enter.
+
+Inbound, accepted by cudaweb:
+  - TCP 1717 and 31330 from other cudaweb machines. The installers scope the
+    firewall rules to private address ranges and 100.64.0.0/10 (Tailscale).
+    All other cudaweb services listen on the loopback interface only.
+
+cudaweb does not open ports on routers, does not use relays, and does not
+perform NAT traversal. Machines on different networks connect only when the
+customer runs an overlay such as Tailscale that they control.
+
+
+4. DATA HANDLING
+----------------
+  - Prompts, model outputs, documents, datasets and trained models stay on the
+    customer's machines and move only between machines the customer has
+    enrolled in their organization.
+  - There is no cloud file storage. Documents and chat attachments are stored
+    on the machine that owns them and served peer to peer (see 12). Deleting
+    that copy deletes the only copy.
+  - The control plane (api.alphaweb.space) holds account, organization and
+    membership records. It does not receive prompts, documents or model
+    weights.
+  - A hosted model API configured by the user receives whatever the user sends
+    to it; that is the user's choice and the provider's terms apply.
+  - API keys entered in API Manager are stored in the local database on that
+    machine.
+
+
+5. SHARED COMPUTE
+-----------------
+When a model is placed across several machines, each machine holds some of
+the model's layers and exchanges intermediate activations (not the prompt
+text) with the others for every token generated. Participating machines
+therefore process derived data from each other's requests. Organizations
+should enroll only machines they trust. Enrollment requires a code issued by
+an organization administrator (see 06).
+
+
+6. NVIDIA PAIR
+--------------
+NVIDIA Personal AI Router is separate NVIDIA software (Apache-2.0). cudaweb
+can (a) send requests to PAIR on the same machine and (b) register itself as
+an engine that PAIR routes to. Registration is opt-in, performed by the user,
+and reversible; it writes one file into PAIR's configuration directory. PAIR's
+own terms govern PAIR. See 08.
+
+
+7. WHAT CUDAWEB DOES NOT PROVIDE
+--------------------------------
+  - No guarantee of throughput or latency across wide-area links; a model
+    split across sites is limited by network round-trip time per token.
+  - No headless/server edition; the desktop application must be running.
+  - No distributed training across machines (fine-tuning runs on one machine).
+  - No encryption beyond what the network provides between cudaweb machines:
+    traffic on 1717/31330 is HTTP authenticated by tokens. On untrusted
+    networks use Tailscale (WireGuard-encrypted) or equivalent.
+  - No automatic model downloads on other people's machines without their
+    request.
+
+
+8. CUSTOMER RESPONSIBILITIES (SUGGESTED)
+----------------------------------------
+  - Supported NVIDIA driver (r580 or newer for the default CUDA 13 runtime).
+  - Network policy permitting 1717 and 31330 between enrolled machines.
+  - Control of organization administrator credentials and enrollment codes.
+  - Compliance with the licences of models they download.
+  - Keeping backups of documents and trained models (single copies).
+
+
+9. SUPPORT ARTEFACTS
+--------------------
+  - Diagnostics file and log locations: see 15.
+  - Windows collector: resources\scripts\collect-install-diagnostics.ps1
+  - Evaluation checklist for 2.1.0: Desktop\cudaweb\cudaweb 2.1 evaluation.txt

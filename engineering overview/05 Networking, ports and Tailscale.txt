@@ -1,0 +1,87 @@
+CUDAWEB ENGINEERING OVERVIEW
+05 - NETWORKING, PORTS AND TAILSCALE
+============================================================================
+
+PORTS
+-----
+  Port   Bound to        Process               Reached by    Carries
+  -----  --------------  --------------------  ------------  ------------------------------
+  1717   0.0.0.0         cudaweb (Next)        peers + UI    UI, API, block traffic,
+                                                             documents, LinkdOut invites
+  31330  0.0.0.0         cudaweb (proxy)       members       coordinator (-> 31329)
+  31329  127.0.0.1       python coordinator    the app       membership, placement
+  31331  127.0.0.1       python gateway        the app       OpenAI API for split models
+  31333  127.0.0.1       python block server   the app       this machine's layers
+  31334  127.0.0.1       cudaweb (PAIR engine) NVIDIA PAIR   see 08
+  8100   127.0.0.1       python LinkdOut       the app       see 11
+
+  NVIDIA PAIR's own ports, for reference (do not collide with cudaweb):
+  11434 / 1234 PAIR facades (loopback plaintext only), 11435 / 1235 real
+  Ollama / LM Studio engines, 14321 PAIR pairing, 5353/udp mDNS.
+
+
+WHY PYTHON NEVER LISTENS ON THE NETWORK
+---------------------------------------
+Windows Firewall grants inbound access per PROGRAM. The user approves
+cudaweb.exe once; python.exe never has a rule, and an unelevated installer
+cannot add one. So every network-facing listener is inside cudaweb.exe and
+forwards to Python on loopback: one program, one approval, no elevation, and
+Python is never exposed. Linux follows the same design so the two platforms
+behave identically.
+
+
+FIREWALL RULES
+--------------
+  Windows (build/installer.nsh): netsh rules for 31330-31332 and 1717,
+    remoteip=LocalSubnet,100.64.0.0/10. The installer is unelevated, so these
+    often fail; inbound normally works through the per-program prompt for
+    cudaweb.exe. Rules are per PROGRAM PATH - a copied cudaweb.exe elsewhere
+    gets silently BLOCKED (check Get-NetFirewallApplicationFilter).
+  Linux (build/deb/postinst, 2.1.0): 1717 and 31330 from 10.0.0.0/8,
+    172.16.0.0/12, 192.168.0.0/16 and 100.64.0.0/10, via ufw or firewalld,
+    only if that firewall is active. Earlier builds opened 31330-31332 and
+    NOT 1717, so a Linux node enrolled but could not serve layers.
+
+
+WHICH ADDRESS A NODE ADVERTISES (dataAddress)
+---------------------------------------------
+A node registers `<ip>:1717` at enrollment; heartbeats repeat it.
+
+  Before 2.1.0: the FIRST non-loopback IPv4 in OS order. On Linux that is
+  often docker0 (172.17.0.1, present on DGX OS by default) and on Windows a
+  WSL/Hyper-V vEthernet adapter. Peers could not reach it; the node looked
+  healthy and timed out on every block request. Port defaulted to 31340,
+  which nothing listens on.
+
+  2.1.0 (app/api/cudawebdc/join/route.js, lib/network/overlay.js):
+    1. the source address the OS routes toward the coordinator being joined
+       (a connected UDP socket - no packet sent). By construction the
+       coordinator's network can reach it.
+    2. otherwise the best ranked candidate: overlay (100.64.0.0/10 or a tunnel
+       interface) before LAN, and virtual bridges (docker*, br-*, virbr*,
+       veth*, cni*, flannel*, podman*, lxc*, vmnet*, vEthernet, WSL...) last.
+    Port: 1717.
+  Python mirrors the ranking (net_address.py, class "virtual").
+  Verified on this machine: Tailscale address toward a 100.x peer, Wi-Fi
+  address toward a LAN host.
+
+
+TAILSCALE
+---------
+cudaweb does not implement a VPN, relay or NAT traversal. It detects an
+overlay (100.64.0.0/10) and prefers it. With Tailscale on both machines and
+signed into the same tailnet, machines on different internet connections
+reach each other's 1717/31330 with no router changes, WireGuard-encrypted.
+The coordinator publishes all its candidate addresses; a joining machine
+tries them overlay-first.
+
+Reachability is not throughput: every token crosses every hop, so a 40 ms
+link costs ~40 ms per hop per token. Place models to keep hops few.
+
+
+CHECKS
+------
+  From machine A to B:   curl http://<B>:1717/api/cudawebdc/v1/models
+                         curl http://<B>:31330/v1/health
+  What a node advertises: GET http://127.0.0.1:1717/api/cudawebdc/nodes on
+  the coordinator machine; look at each node's dataAddress.

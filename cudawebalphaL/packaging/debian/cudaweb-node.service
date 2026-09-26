@@ -1,3 +1,9 @@
+# NOT INSTALLED AND NOT WORKING AS WRITTEN - kept as a starting point only.
+# The block server binds loopback and peers reach it through the desktop
+# app's port 1717, so a node without the app is unreachable. The paths below
+# (/opt/CudaWeb, resources/python/venv) also do not match the package, which
+# installs to /opt/cudaweb with its runtime in ~/.config/cudaweb/runtime.
+#
 [Unit]
 # Optional: run a CudaWeb block server headlessly on a Linux box that is not
 # anyone's desktop. The Electron app is not required for this - the node only

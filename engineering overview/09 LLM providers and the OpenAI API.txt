@@ -1,0 +1,51 @@
+CUDAWEB ENGINEERING OVERVIEW
+09 - LLM PROVIDERS AND THE OPENAI-COMPATIBLE API
+============================================================================
+
+PROVIDERS
+---------
+Anything in the app that calls a model (dataset generation, evaluation,
+playground, chat) picks a provider + model. Providers are rows in the
+llmProviders table; clients are in lib/llm/core.
+
+  id         endpoint                                  client
+  ---------  ----------------------------------------  ------------
+  ollama     http://127.0.0.1:11434/api                OllamaClient
+  localhf    in-process Python worker                  LocalHFClient
+  cudawebdc  http://127.0.0.1:1717/api/cudawebdc/v1/   OpenAIClient
+  linkdout   http://127.0.0.1:1717/api/linkdout/v1/    OpenAIClient
+  pair       http://127.0.0.1:1234/v1/                 OpenAIClient  (2.1.0)
+  openai, openrouter, deepseek, zhipu, ...            hosted vendors
+
+Adding a built-in provider takes three edits:
+  lib/db/llm-providers.js BUILT_IN_PROVIDERS (backfilled into existing DBs),
+  constant/model.js MODEL_PROVIDERS, lib/llm/core/index.js clientMap.
+
+
+cudaweb's OWN OPENAI-COMPATIBLE ENDPOINT
+----------------------------------------
+  http://127.0.0.1:1717/api/cudawebdc/v1
+    GET  /models            what is servable NOW: this machine's load, the
+                            cluster's placed model, the worker pool
+    POST /chat/completions  single -> local worker; distributed -> gateway
+  No authentication (Authorization accepted and ignored). Reached from other
+  machines only as far as 1717 is reachable (see 05, 06).
+  Also offered to NVIDIA PAIR through 127.0.0.1:31334 (see 08).
+
+Why the app and not the gateway (31331) directly: the app resolves which
+coordinator a model belongs to and passes it to the gateway; pointed straight
+at 31331 a member would ask its own idle coordinator.
+
+
+API MANAGER
+-----------
+app/api-manager/page.js - named endpoints with their own key, base URL, port
+and live model list; presets for cudawebDC, LinkdOut, NVIDIA PAIR and custom.
+Entries land in the same tables the pickers read. Keys are stored locally.
+
+
+LIMITS
+------
+  - Single-machine path does not stream; distributed path does.
+  - Embeddings are not served by the cudawebDC endpoint.
+  - Token usage numbers from the single path are estimates.

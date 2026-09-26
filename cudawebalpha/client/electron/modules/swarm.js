@@ -83,12 +83,10 @@ function linkdoutRoot() {
  * plainly on its disk.
  */
 function modelRoots(app) {
-  const appData = process.env.APPDATA || path.join(app.getPath("home"), "AppData", "Roaming");
-  return [
-    path.join(appData, "cudaweb", "models", "downloaded"),
-    path.join(appData, "cudaweb-client", "models", "downloaded"),
-    path.join(app.getPath("home"), ".cache", "huggingface", "hub"),
-  ].join(path.delimiter);
+  // The shared list, so this can never drift from what the Next routes use.
+  // It used to be %APPDATA% on every platform, which does not exist on Linux.
+  const { getDownloadedModelRoots } = require("../../lib/utils/platform-paths");
+  return getDownloadedModelRoots(app.getPath("userData")).join(path.delimiter);
 }
 
 /**

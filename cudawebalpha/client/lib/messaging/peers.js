@@ -72,7 +72,9 @@ export function rememberCoordinatorUrl(address) {
 
 /** Port this machine listens on for inbound peer messages. */
 export function peerPort() {
-  return Number(process.env.CUDAWEB_PEER_PORT) || 31340;
+  // 1717 is the app's own server, which is what serves peer traffic. 31340
+  // was never listened on by anything.
+  return Number(process.env.CUDAWEB_PEER_PORT) || 1717;
 }
 
 /**

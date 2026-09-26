@@ -585,7 +585,14 @@ def load_model_into_ollama(model_dict: Dict[str, Any]) -> bool:
             return False
 
         # Ollama API endpoint
-        ollama_endpoint = os.environ.get("OLLAMA_ENDPOINT", "http://localhost:11434")
+        # OLLAMA_ENGINE_ENDPOINT is this machine's own engine, set by the app.
+        # It differs from 11434 when NVIDIA PAIR is installed: PAIR's router
+        # there may send a create to a different paired machine.
+        ollama_endpoint = (
+            os.environ.get("OLLAMA_ENGINE_ENDPOINT")
+            or os.environ.get("OLLAMA_ENDPOINT")
+            or "http://localhost:11434"
+        )
 
         # Resolve GGUF path to absolute path for Modelfile
         gguf_absolute = str(Path(gguf_path).resolve())
@@ -735,11 +742,14 @@ def load_model_into_ollama(model_dict: Dict[str, Any]) -> bool:
                     file=sys.stderr,
                     flush=True,
                 )
+                cli_env = dict(os.environ)
+                cli_env["OLLAMA_HOST"] = ollama_endpoint
                 result = subprocess.run(
                     [ollama_bin, "create", model_id, "-f", modelfile_path],
                     capture_output=True,
                     text=True,
                     timeout=600,
+                    env=cli_env,
                 )
 
                 if result.returncode == 0:

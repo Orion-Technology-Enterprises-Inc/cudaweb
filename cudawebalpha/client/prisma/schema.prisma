@@ -6,7 +6,7 @@ generator client {
   // was ever downloaded for a Windows or Linux build. "native" covers the
   // build host; the rest are the targets CudaWeb ships to. Must stay on one
   // line: the schema parser rejects a multi-line array inside a generator.
-                                                                                                                                    binaryTargets = ["windows"]
+  binaryTargets = ["windows"]
 }
 
 datasource db {

@@ -38,6 +38,15 @@ export const MODEL_PROVIDERS = [
     defaultModels: []
   },
   {
+    id: 'pair',
+    name: 'NVIDIA PAIR (router)',
+    // PAIR's OpenAI-compatible facade on this machine (the LM Studio slot).
+    // Its Ollama facade is 11434, which the Ollama provider already uses -
+    // with PAIR installed that address routes across the PAIR cluster too.
+    defaultEndpoint: 'http://127.0.0.1:1234/v1/',
+    defaultModels: []
+  },
+  {
     id: 'openai',
     name: 'OpenAI',
     defaultEndpoint: 'https://api.openai.com/v1/',

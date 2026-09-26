@@ -6,8 +6,11 @@ are these weights here?
 
 The desktop app downloads models to
 
-    %APPDATA%/cudaweb/models/downloaded/<org>/<name>          (packaged)
-    %APPDATA%/cudaweb-client/models/downloaded/<org>/<name>   (development)
+    <userData>/models/downloaded/<org>/<name>, where userData is
+        %APPDATA%/cudaweb                  (Windows)
+        ~/.config/cudaweb                  (Linux, incl. DGX OS)
+        ~/Library/Application Support/cudaweb (macOS)
+    and the same under cudaweb-client in development
     ~/.cache/huggingface/hub                                  (anything pulled
                                                                by transformers)
 
@@ -25,6 +28,7 @@ where it looked.
 from __future__ import annotations
 
 import os
+import sys
 from typing import Optional
 
 WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth", ".gguf")
@@ -35,11 +39,34 @@ def model_roots() -> list[str]:
     configured = os.environ.get("CUDAWEB_MODEL_ROOTS", "")
     roots = [r for r in configured.split(os.pathsep) if r.strip()]
 
-    appdata = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
-    for app_name in ("cudaweb", "cudaweb-client"):
-        roots.append(os.path.join(appdata, app_name, "models", "downloaded"))
-    roots.append(os.path.join(os.path.expanduser("~"), ".cache", "huggingface", "hub"))
-    return roots
+    # Per-platform fallbacks, matching lib/utils/platform-paths.js. This was
+    # %APPDATA% everywhere, which on Linux is a directory that does not exist -
+    # so a block server started without CUDAWEB_MODEL_ROOTS could never find a
+    # model on a Linux node.
+    home = os.path.expanduser("~")
+    if sys.platform == "win32":
+        bases = [os.environ.get("APPDATA") or os.path.join(home, "AppData", "Roaming")]
+    elif sys.platform == "darwin":
+        bases = [os.path.join(home, "Library", "Application Support")]
+    else:
+        bases = [
+            os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"),
+            os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share"),
+        ]
+    for base in bases:
+        for app_name in ("cudaweb", "cudaweb-client"):
+            roots.append(os.path.join(base, app_name, "models", "downloaded"))
+    if os.environ.get("HF_HUB_CACHE"):
+        roots.append(os.environ["HF_HUB_CACHE"])
+    if os.environ.get("HF_HOME"):
+        roots.append(os.path.join(os.environ["HF_HOME"], "hub"))
+    roots.append(os.path.join(home, ".cache", "huggingface", "hub"))
+
+    unique: list[str] = []
+    for root in roots:
+        if root not in unique:
+            unique.append(root)
+    return unique
 
 
 def looks_like_model(path: str) -> bool:

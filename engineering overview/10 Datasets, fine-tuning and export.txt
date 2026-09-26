@@ -1,0 +1,52 @@
+CUDAWEB ENGINEERING OVERVIEW
+10 - DATASETS, FINE-TUNING AND EXPORT
+============================================================================
+
+PIPELINE
+--------
+  documents -> text split -> questions -> answers (dataset) -> LoRA / QLoRA
+  training -> merged model -> GGUF -> Ollama   (or serve the merged model
+  directly in cudaweb when Ollama is absent)
+
+
+DATASETS
+--------
+  UI: app/projects/[projectId]/  (text-split, questions, datasets, distill,
+      multi-turn, images, image-datasets), app/dataset-square
+  Documents are converted to text (PDF, Word and others), split into chunks,
+  and a chosen model generates questions and answers per chunk. Any provider
+  can do the generating (09) - including the cudawebDC cluster, which is how
+  dataset generation uses shared compute today.
+  Stored in the local SQLite database.
+
+
+FINE-TUNING
+-----------
+  UI: app/train, app/trained-models
+  Main process: electron/modules/training-handler.js spawns
+  python/services/train_model.py -> python/services/training/train_core.py
+  (TRL SFTTrainer + PEFT LoraConfig; bitsandbytes 4-bit for QLoRA; see
+  training/README.md and TRAINING_FLOW_EXPLAINED.md). Progress is emitted as
+  JSON lines and shown live. Runs on ONE machine's GPU.
+  transformers 5 removed some training arguments (warmup_ratio etc.); a
+  signature test guards the call (training/test_training_args.py).
+
+
+EXPORT
+------
+  GGUF: python/services/gguf_converter.py with a vendored llama.cpp converter
+        (python/vendor/llama_cpp) - no clone at runtime. The build fails if
+        the converter is not packaged.
+  Ollama: python/services/test_trained_models.py load_model_into_ollama()
+        writes a Modelfile and calls /api/create (CLI fallback: ollama create).
+        2.1.0: the target is THIS machine's Ollama engine - 11435 when NVIDIA
+        PAIR is installed, 11434 otherwise (see 08).
+  Without Ollama: the merged Hugging Face copy is loaded by cudaweb's local
+        worker and served through the cudawebDC endpoint.
+
+
+LIMITS
+------
+  - No distributed training across machines.
+  - Training and inference compete for the same GPU; the block server and the
+    local worker release each other before loading.

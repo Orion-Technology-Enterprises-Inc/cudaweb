@@ -7,6 +7,9 @@ import fs from 'fs';
 import { findPythonExecutable } from '../../../../lib/utils/python-detection';
 import { getPythonServicesPath } from '../../../../lib/utils/platform-paths';
 import { OLLAMA_ENDPOINT, checkOllamaAvailable } from '../../../../lib/utils/platform-config';
+import pair from '@/lib/pair/pair';
+
+const { localOllamaEngineUrl } = pair.default || pair;
 
 const execAsync = promisify(exec);
 
@@ -284,9 +287,17 @@ except Exception as e:
     // Run Python script with timeout
     const timeout = 300000; // 5 minutes
     let timeoutId;
+    // Publishing (/api/create) goes to THIS machine's Ollama engine. With
+    // NVIDIA PAIR installed, 11434 is PAIR's router, and with more than one
+    // paired machine it may send the create to a different computer.
+    const ollamaEngine = await localOllamaEngineUrl();
     const execPromise = execAsync(
       `"${pythonCmd}" "${tempScriptPath}"`,
-      { cwd: process.cwd(), maxBuffer: 10 * 1024 * 1024 } // 10MB buffer
+      {
+        cwd: process.cwd(),
+        maxBuffer: 10 * 1024 * 1024, // 10MB buffer
+        env: { ...process.env, OLLAMA_ENGINE_ENDPOINT: ollamaEngine }
+      }
     );
 
     const timeoutPromise = new Promise((_, reject) => {

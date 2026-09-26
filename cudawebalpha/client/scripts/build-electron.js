@@ -27,6 +27,8 @@ class BuildScript {
   constructor(options) {
     this.platform = options.platform;
     this.variant = options.variant || "cpu";
+    // Linux only: --arch=x64|arm64. Defaults to the host.
+    this.arch = options.arch || null;
     // Pass --rename-variant to get the variant-specific product/artifact name.
     this.renameForVariant = options.renameForVariant || false;
     this.clean = options.clean || false;
@@ -247,6 +249,10 @@ class BuildScript {
       // Linux: Include multiple OpenSSL versions for compatibility
       // Similar to Dockerfile.electron-linux approach
       targets.push("debian-openssl-3.0.x", "debian-openssl-1.1.x");
+      // DGX Spark (GB10, DGX OS 7) and other Grace/arm64 hosts. Prisma names
+      // the arm64 engines separately; without this an arm64 build has no query
+      // engine and the app fails at the first database call.
+      targets.push("linux-arm64-openssl-3.0.x", "linux-arm64-openssl-1.1.x");
     }
 
     return targets.length > 0 ? targets : ["native"];
@@ -262,7 +268,10 @@ class BuildScript {
 
     // Replace binaryTargets line
     const binaryTargetsStr = binaryTargets.map((t) => `"${t}"`).join(", ");
-    const newBinaryTargetsLine = `  binaryTargets = [${binaryTargetsStr}]`;
+    // No leading spaces: the regex below matches from "binaryTargets" and
+    // keeps whatever indentation precedes it, so adding two here grew the
+    // line by two spaces on every build (it had reached 130+ columns).
+    const newBinaryTargetsLine = `binaryTargets = [${binaryTargetsStr}]`;
 
     // Match the binaryTargets line (handles various formats)
     const binaryTargetsRegex = /binaryTargets\s*=\s*\[[^\]]*\]/;
@@ -869,6 +878,13 @@ class BuildScript {
       args.push("--win");
     } else {
       args.push("--linux");
+      // Build for the host architecture only. package.json lists x64 and
+      // arm64 so either host can build, but native modules (sharp, the Prisma
+      // engine, electron itself) are installed for the machine running pnpm -
+      // a cross-arch package would carry the wrong binaries. Build the arm64
+      // .deb for DGX Spark ON the Spark (or any arm64 Linux).
+      const arch = this.arch || (process.arch === "arm64" ? "arm64" : "x64");
+      args.push(`--${arch}`);
     }
 
     // Windows variant-specific overrides.
@@ -964,6 +980,7 @@ function printHelp() {
   console.log('  --platform=<mac|win|linux>   Target platform\n');
   console.log('Options:');
   console.log('  --variant=<cpu|cuda>         Build variant (default: cpu)');
+  console.log('  --arch=<x64|arm64>           Linux only; defaults to this machine (build arm64 on DGX Spark)');
   console.log('  --rename-variant             Name the product/artifact after the');
   console.log('                               variant (CudaWeb-CPU-2.0.0.exe) instead');
   console.log('                               of the package.json identity. This forks');
@@ -995,6 +1012,8 @@ function parseArgs() {
       options.platform = arg.split('=')[1];
     } else if (arg.startsWith('--variant=')) {
       options.variant = arg.split("=")[1];
+    } else if (arg.startsWith('--arch=')) {
+      options.arch = arg.split("=")[1];
     } else if (arg === '--clean') {
       options.clean = true;
     } else if (arg === '--rename-variant') {

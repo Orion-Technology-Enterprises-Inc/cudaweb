@@ -1,0 +1,42 @@
+CUDAWEB ENGINEERING OVERVIEW
+12 - DOCUMENTS AND PEER FILE TRANSFER
+============================================================================
+
+DESIGN
+------
+There is no cloud object store. Organization documents and chat attachments
+are stored on the machine that owns them, in CUDAWEB_DOCUMENT_DIR
+(userData/documents), and served to other members peer to peer over 1717.
+/files/upload on the control plane answers 410 by design. Do not reintroduce
+S3 or any central store without a product decision.
+
+That directory is the ONLY copy. Uninstall deliberately leaves it; clearing
+caches must never touch it.
+
+
+FLOW
+----
+  owner machine:  stores bytes, registers metadata (hash, owner node)
+  requester:      asks the owner's app  GET http://<owner dataAddress>/api/files/peer
+  owner app:      app/api/files/peer/route.js authorises the request by asking
+                  the control plane whether the requester may read it, then
+                  streams the bytes
+  Messages between machines: /api/messages/inbound on 1717.
+
+Authorisation is by the control plane, not by caller IP. An earlier IP check
+compared an always-empty x-forwarded-for header, skipped the comparison, and
+let anyone who could reach the port fetch any document by hash. It fails
+closed now: serving a document needs the control plane reachable.
+
+
+DEPENDENCIES
+------------
+  - The owner machine must be on and reachable on 1717 (05).
+  - Its advertised dataAddress must be right - fixed for Linux/Docker hosts
+    in 2.1.0 (05).
+
+
+FILE MANAGEMENT SCREEN
+----------------------
+app/file-management lists what the app actually holds (models, datasets,
+documents, trained outputs); it does not invent folders.

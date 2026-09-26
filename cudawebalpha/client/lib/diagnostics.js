@@ -82,7 +82,7 @@ export function environmentSummary() {
       process.env.CUDAWEBDC_COORDINATOR_URL ||
       '(none discovered)',
     documentDir: process.env.CUDAWEB_DOCUMENT_DIR || '(default)',
-    peerPort: process.env.CUDAWEB_PEER_PORT || '31340'
+    peerPort: process.env.CUDAWEB_PEER_PORT || '1717'
   };
 }
 

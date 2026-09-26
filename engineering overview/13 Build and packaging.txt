@@ -1,0 +1,62 @@
+CUDAWEB ENGINEERING OVERVIEW
+13 - BUILD AND PACKAGING
+============================================================================
+
+ONE SOURCE TREE
+---------------
+cudawebalpha/client builds every platform. cudawebalphaL holds only the Linux
+driver script and notes; it has no copy of the source (two copies drift and
+Windows/Linux nodes must speak the same protocol).
+
+
+WINDOWS
+-------
+  cd cudawebalpha\client
+  npm run build-win        (node scripts/build-electron.js --platform=win)
+  -> dist\cudawebinstall.exe  (~212 MB expected), dist\win-unpacked\
+  About 50 minutes from a clean dist (cleaned every run).
+  Stages: prisma generate -> template DB -> next build -> asar pack -> NSIS
+  Built-in checks: Prisma engines present, every compiled route inside
+  app.asar, GGUF converter packaged.
+  Staging (manual): Desktop\cudaweb\cudawebinstall.exe -> .prev, copy new one,
+  sha256 both.
+
+LINUX (x64 and arm64 / DGX Spark)
+---------------------------------
+  On the Linux machine itself:
+    sudo apt install -y dpkg fakeroot python3 python3-venv ; Node 20+ ; npm i -g pnpm
+    cd cudawebalphaL && ./scripts/build-deb.sh
+  -> cudawebalphaL/dist/cudaweb-<version>-<arch>.deb and .AppImage
+  build-deb.sh runs scripts/build-electron.js --platform=linux --arch=<host>.
+  Native modules (sharp, Prisma engine, Electron) are the host's, so arm64 must
+  be built on arm64. Prisma targets include debian-openssl-3.0.x/1.1.x and
+  linux-arm64-openssl-3.0.x/1.1.x.
+  Package scripts: client/build/deb/postinst and prerm (firewall, sandbox).
+  Installs to /opt/cudaweb.
+
+
+PACKAGING RULES THAT HAVE BITTEN
+--------------------------------
+  - package.json build.asar = true with asarUnpack covering **/python/**,
+    **/scripts/**, **/cudawebDC/** and native binaries.
+  - electron-builder: a platform-level "files" (win.files, linux.files)
+    REPLACES the top-level list; it does not add to it. 2026-09-26 a win.files
+    block packed .next/cache and the source tree: app.asar 3.2 GB, installer
+    385 MB, every check green. Windows uses the top-level list; linux.files is
+    a complete list of its own. After any "files" change compare installer and
+    app.asar sizes before staging.
+  - A pattern meant for node_modules test folders once excluded an app route
+    named "test"; the route check now fails the build.
+  - Test a build from a copy with no node_modules above it, or Node silently
+    resolves from client/node_modules. On Windows run it from the installed
+    path or dist\win-unpacked - a copy elsewhere gets firewall BLOCK rules.
+  - Do not build while `pnpm dev` runs.
+
+WHAT SHIPS WHERE
+----------------
+  app.asar            electron/, lib/, .next/ (compiled app/), public/, locales/
+  resources/python    services/*.py, requirements*.txt, vendor/
+  resources/cudawebDC cudawebDC package source
+  resources/linkdout  LinkdOut service
+  resources/scripts   bootstrap-core.js, collector, runtime probe
+  resources/          bootstrap.ps1/.sh, build-config.yaml, INSTALL-TROUBLESHOOTING.md

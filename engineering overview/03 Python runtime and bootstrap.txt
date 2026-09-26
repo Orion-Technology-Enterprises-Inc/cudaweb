@@ -1,0 +1,77 @@
+CUDAWEB ENGINEERING OVERVIEW
+03 - PYTHON RUNTIME AND BOOTSTRAP
+============================================================================
+
+WHAT IT IS
+----------
+The installer does not ship PyTorch. On first launch cudaweb creates a Python
+virtual environment in the user's profile and installs the ML stack into it.
+Everything that needs torch (coordinator, block server, gateway, local worker,
+training, GGUF export) runs from that venv.
+
+Key files
+  electron/modules/runtime-manager.js   decides readiness, runs bootstrap
+  electron/modules/runtime-gate.js      the ONE shared "is it ready" answer
+  bootstrap.ps1 (Windows), bootstrap.sh (Linux/macOS)
+  scripts/bootstrap-core.js             the actual work, shared by both
+  build-config.yaml                     paths and package sets per platform
+  python/requirements.txt               CPU set
+  python/requirements-cuda.txt          CUDA 13 (cu130) set - default with a GPU
+  python/requirements-cuda-legacy.txt   cu126 for older drivers
+
+
+FLOW
+----
+  main.js -> ensureRuntimeReady()
+    -> probe venv (imports symbols, not just modules - see note)
+    -> if not ready: run bootstrap.ps1 / bootstrap.sh
+         -> bootstrap-core.js
+              find Python >= 3.12 (bundled, then system)
+              create venv (moves an undeletable old venv aside)
+              detect GPU with nvidia-smi  -> cuda set, else cpu set
+              pip install --prefer-binary --retries 10 --timeout 60 -r <set>
+    -> output streamed to the bootstrap dialog; a 15-minute no-output
+       watchdog kills only a genuinely stalled install
+    -> on failure: retried with backoff, never abandoned
+
+
+PACKAGE SET (cuda)
+------------------
+  torch 2.13.0+cu130, torchvision 0.28.0, torchaudio 2.11.0
+  transformers 5.15.0, tokenizers 0.22.2, huggingface_hub 1.27.0,
+  safetensors 0.8.0, datasets 5.0.1, accelerate 1.14.0, peft 0.20.0,
+  trl 1.10.0, bitsandbytes 0.50.1, plus vision, tokenizer and GGUF helpers.
+  Requires NVIDIA driver r580+. Verified 2026-09-26 that every compiled pin
+  has a linux_aarch64 wheel, so DGX Spark uses the same file.
+
+
+LOCATIONS
+---------
+  Windows  %APPDATA%\cudaweb\runtime\venv          (Scripts\python.exe)
+  Linux    ~/.config/cudaweb/runtime/venv          (bin/python3)
+  logs     <runtime>\logs\bootstrap-<timestamp>.log  (per attempt, live)
+           <runtime>\bootstrap.log                   (cumulative)
+
+
+FIXED IN 2.1.0 (LINUX)
+----------------------
+  - bootstrap.sh captured the exit code with `if ! cmd; then X=$?`, which is
+    always 0. Every failed Linux install reported success, and the
+    "Python missing -> install it" branch never ran. Now `cmd || X=$?`.
+  - The auto-install of Python called `sudo apt-get` from a GUI process with
+    no terminal - a password prompt nobody can answer. It now uses sudo only
+    when it needs no password (root or NOPASSWD) and otherwise prints the
+    exact command to run.
+  - Stuck-install hint on Linux now points at bootstrap.log and python3-venv
+    instead of a PowerShell collector.
+
+
+NOTES FOR ENGINEERS
+-------------------
+  - Readiness must import symbols, not modules: transformers 5 lazy-loads, so
+    `import transformers` succeeds on a half-installed venv.
+  - Never poll readiness on a timer from several places; each check spawns
+    Python and imports torch (10-30 s, ~200 MB). runtime-gate.js serialises
+    and caches (negatives with backoff).
+  - PowerShell 5.1 traps (encoding, Start-Process argument quoting, exit
+    codes) are documented in the comments of bootstrap.ps1.

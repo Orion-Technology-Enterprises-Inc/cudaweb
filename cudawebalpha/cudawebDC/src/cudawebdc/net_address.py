@@ -48,11 +48,18 @@ from typing import Iterable, Optional
 OVERLAY_RANGES = (ipaddress.ip_network("100.64.0.0/10"),)
 TUNNEL_HINTS = ("wg", "tailscale", "ts", "tun", "utun", "wireguard", "zt", "nebula")
 
+# Bridges that exist on the host but reach nobody else's machine. docker0
+# (172.17.0.1) is the one that matters: DGX OS runs Docker out of the box, the
+# address is private, and advertised to a Windows peer it is unreachable.
+# Ranked below every real LAN address rather than dropped.
+VIRTUAL_PREFIXES = ("docker", "br-", "virbr", "veth", "cni", "flannel", "podman",
+                    "lxc", "lxd", "vmnet", "vboxnet", "vethernet")
+
 
 @dataclass(frozen=True)
 class Address:
     ip: str
-    kind: str          # 'overlay' | 'lan' | 'link-local' | 'loopback'
+    kind: str          # 'overlay' | 'lan' | 'virtual' | 'link-local' | 'loopback'
     interface: str = ""
     reason: str = ""
 
@@ -111,6 +118,9 @@ def _classify(ip: str, interface: str) -> Optional[Address]:
     if any(hint in lowered for hint in TUNNEL_HINTS) and parsed.is_private:
         return Address(ip, "overlay", interface, f"interface {interface!r} looks like a tunnel")
 
+    if lowered.startswith(VIRTUAL_PREFIXES):
+        return Address(ip, "virtual", interface, f"virtual bridge {interface!r}, not reachable by peers")
+
     if parsed.is_private:
         return Address(ip, "lan", interface, "private address on a local interface")
 
@@ -128,10 +138,10 @@ def list_addresses() -> list[Address]:
         if classified:
             found.append(classified)
 
-    order = {"overlay": 0, "lan": 1, "link-local": 2, "loopback": 3}
+    order = {"overlay": 0, "lan": 1, "virtual": 2, "link-local": 3, "loopback": 4}
     # Deduplicate on ip; the same address can appear on more than one alias.
     unique = {addr.ip: addr for addr in found}
-    return sorted(unique.values(), key=lambda a: order.get(a.kind, 3))
+    return sorted(unique.values(), key=lambda a: order.get(a.kind, 4))
 
 
 def preferred_address(allow_loopback: bool = False) -> Optional[Address]:

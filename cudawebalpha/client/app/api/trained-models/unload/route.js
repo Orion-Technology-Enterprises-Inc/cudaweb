@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 
+import pair from '@/lib/pair/pair';
+
+const { localOllamaEngineUrl } = pair.default || pair;
+
 // Disable caching for this API route
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -19,8 +23,10 @@ export async function POST(request) {
       );
     }
 
-    // Get Ollama endpoint
-    const ollamaEndpoint = process.env.OLLAMA_ENDPOINT || 'http://127.0.0.1:11434';
+    // The LOCAL Ollama engine, not whatever answers 11434. With NVIDIA PAIR
+    // installed 11434 is PAIR's router, which could send this delete to
+    // another paired machine that happens to hold a model of the same name.
+    const ollamaEndpoint = await localOllamaEngineUrl();
     
     console.log(`[Unload] Attempting to unload model: ${model_id}`);
     

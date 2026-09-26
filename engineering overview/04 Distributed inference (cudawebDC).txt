@@ -1,0 +1,77 @@
+CUDAWEB ENGINEERING OVERVIEW
+04 - DISTRIBUTED INFERENCE (cudawebDC)
+============================================================================
+
+WHAT IT IS
+----------
+cudawebDC splits one model's transformer layers across several machines and
+serves the assembled model through one OpenAI-compatible endpoint. Each
+machine holds a contiguous span of layers; for every generated token the
+hidden states walk through the spans in order.
+
+Proven on real hardware (2026-08-22): Qwen3-4B, 36 layers split 25/11 across
+an RTX 4050 and an RTX 5070 over Tailscale (37 ms RTT), coherent output,
+about 2 s per token. That speed is network-bound: two hops per token.
+
+Source: Desktop\cudaweb\cudawebalpha\cudawebDC\src\cudawebdc
+  cli/run_coordinator.py, cli/run_server.py, cli/run_gateway.py
+  coordinator/          registry, placement, persistence
+  server/               block backend, span loading, handler
+  gateway/              tokenizer, embeddings, LM head, sampling, HTTP API
+  client/               inference session, remote generation
+  model_store.py        model id -> local path (see 07)
+  net_address.py        which address a node advertises (see 05)
+  tests/                incl. test_swarm_inference.py (token-for-token check)
+
+
+THE THREE PROCESSES (started by the app on every machine)
+---------------------------------------------------------
+  coordinator   127.0.0.1:31329, published as 0.0.0.0:31330 through a proxy
+                inside the app. Membership (enroll, heartbeat, approve),
+                placement plan (which node holds which layers), persisted so
+                a restart does not lose a placed model.
+  block server  127.0.0.1:31333. Holds this machine's span. Fills free VRAM
+                (85% of free, minus a 1 GB floor) then spills the rest of the
+                span to CPU in float32. Evicts other spans of the same model
+                before loading; empties the CUDA cache on unload.
+  gateway       127.0.0.1:31331. Owns tokenizer, embedding table, LM head and
+                sampling. Preloads every hop at load time (POST /v1/preload)
+                and asks every node GET /v1/blocks/has?model= before placement,
+                so a missing checkpoint is named up front.
+
+
+REQUEST PATH
+------------
+  client -> http://127.0.0.1:1717/api/cudawebdc/v1/chat/completions
+    single placement      -> local CUDA worker in this process
+    distributed placement -> gateway :31331
+       gateway -> for each span: http://<node dataAddress>/api/cudawebdc/v1/blocks/...
+                  (that node's app on 1717 forwards to its block server :31333)
+  Streaming works on the distributed path. Images divert to a local
+  single-machine load when the checkpoint is on this disk (the cluster cannot
+  run a vision tower before the first hop yet).
+
+
+PLACEMENT
+---------
+  The coordinator needs `layers` and `bytesPerLayer`, read exactly from
+  safetensors headers (lib/cudawebdc/modelShape.js). GGUF directories have no
+  config.json and cannot be sharded. Admins may assign spans manually; gaps
+  are refused. A single-machine load on a node holding cluster layers is
+  refused (409) unless forced.
+
+
+INTERACTIONS
+------------
+  - UI: app/cudawebdc/page.js. Routes: app/api/cudawebdc/* (load, place,
+    nodes, join, enroll, heartbeat, chat, v1/*).
+  - Which coordinator? lib/messaging/peers.js coordinatorUrl(): a discovered
+    or joined address outranks the compiled-in loopback default.
+  - Power guard keeps Windows awake while a span is held and drops the span on
+    suspend (two bugchecks were traced to sleeping with a loaded card).
+
+
+NOT BUILT
+---------
+  distributed training; failover mid-generation; KV reuse across requests;
+  vision through the cluster; headless nodes.

@@ -231,6 +231,42 @@ const isDev = process.env.NODE_ENV === "development";
 const port = 1717;
 let mainWindow;
 
+// ONE cudaweb PER USER.
+//
+// A second launch used to start a second everything: it found 1717 busy and
+// pointed a window at the first copy's server, while its own coordinator,
+// block server and gateway supervisors fought the first copy for 31329-31333.
+// It now hands its arguments to the running copy and exits.
+//
+// NVIDIA PAIR is the main second-launcher: its engine manifest starts cudaweb
+// with --pair-engine and stops it with --pair-engine-stop (lib/pair/pair.js).
+// Those arrive here as arguments to the running app rather than as new apps.
+const launchedToStopPairEngine = process.argv.includes("--pair-engine-stop");
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+} else if (launchedToStopPairEngine) {
+  // Asked to stop an engine that is not running - nothing to do.
+  app.exit(0);
+} else {
+  app.on("second-instance", (_event, argv) => {
+    const pairEngine = require("./modules/pair-engine");
+    if (argv.includes("--pair-engine-stop")) {
+      pairEngine.stopPairEngine();
+      return;
+    }
+    if (argv.includes("--pair-engine")) {
+      pairEngine.startPairEngine().catch(() => {});
+      // PAIR starting the engine is not a request to show the window.
+      return;
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
 // 当 Electron 完成初始化时创建窗口
 app.whenReady().then(async () => {
   try {
@@ -320,6 +356,13 @@ app.whenReady().then(async () => {
 
     console.log("[Main] Application initialization complete");
 
+    // cudaweb as an NVIDIA PAIR engine - loopback only, and harmless when PAIR
+    // is not installed. Started with the app so PAIR can adopt a running
+    // cudaweb instead of launching one. See electron/modules/pair-engine.js.
+    require("./modules/pair-engine")
+      .startPairEngine()
+      .catch((err) => console.warn("[Main] PAIR engine unavailable:", err.message));
+
     // 确保 Python 运行时环境就绪（首次运行时会触发 bootstrap）
     // Run in background (non-blocking) to avoid delaying window display
     console.log("[Main] Ensuring Python runtime is ready (background)...");
@@ -398,7 +441,22 @@ app.whenReady().then(async () => {
         // being a problem. Naming the collector here is the difference
         // between someone reporting "it is stuck" and someone arriving
         // with the file that says why.
-        if (runtimeFailures === 3) {
+        if (runtimeFailures === 3 && process.platform !== "win32") {
+          // Linux / DGX OS: the PowerShell collector does not apply.
+          const runtimeDir = path.join(
+            process.env.XDG_CONFIG_HOME || path.join(app.getPath("home"), ".config"),
+            "cudaweb",
+            "runtime",
+          );
+          mainWindow.webContents.send("bootstrap-progress", {
+            type: "stdout",
+            data:
+              "This has failed a few times now. The install log is\n  " +
+              path.join(runtimeDir, "bootstrap.log") +
+              "\nThe most common cause on Ubuntu / DGX OS is a missing venv module:\n" +
+              "  sudo apt install -y python3-venv\n",
+          });
+        } else if (runtimeFailures === 3) {
           const collector = path.join(
             process.resourcesPath || "",
             "scripts",
@@ -452,8 +510,11 @@ app.whenReady().then(async () => {
         }
 
         const { dialog, shell } = require("electron");
-        const needsDriver =
+        // The automatic download fetches NVIDIA's Windows installer, so it is
+        // only offered on Windows. Linux gets the distribution's own command.
+        const driverProblem =
           cuda.verdict === "no-driver" || cuda.verdict === "driver-too-old";
+        const needsDriver = driverProblem && process.platform === "win32";
 
         const buttons = needsDriver
           ? ["Download driver", "Continue without", "Don't ask again"]
@@ -468,7 +529,11 @@ app.whenReady().then(async () => {
             "GPU. Without one it can still connect to a cudawebDC cluster and " +
             "to any OpenAI-compatible endpoint you add in API Manager.\n\n" +
             "You only need the NVIDIA driver - not the CUDA Toolkit. cudaweb " +
-            "ships its own CUDA runtime.",
+            "ships its own CUDA runtime." +
+            (driverProblem && process.platform === "linux"
+              ? "\n\nOn Ubuntu or DGX OS, install the driver (r580 or newer) with:\n" +
+                "  sudo ubuntu-drivers install\nthen reboot."
+              : ""),
           buttons,
           defaultId: 0,
           cancelId: needsDriver ? 1 : 0,
@@ -621,6 +686,12 @@ app.on("before-quit", async () => {
     require("./modules/power-guard").stopPowerGuard();
   } catch (error) {
     console.error("[Main] Failed to stop the power guard:", error);
+  }
+
+  try {
+    require("./modules/pair-engine").stopPairEngine();
+  } catch (error) {
+    console.error("[Main] Failed to stop the PAIR engine:", error);
   }
 
   try {

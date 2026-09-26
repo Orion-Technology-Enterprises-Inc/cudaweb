@@ -1,0 +1,91 @@
+CUDAWEB ENGINEERING OVERVIEW
+02 - DESKTOP APPLICATION (ELECTRON + NEXT.JS)
+============================================================================
+
+WHAT IT IS
+----------
+One Electron process (cudaweb.exe on Windows, /opt/cudaweb/cudaweb on Linux)
+that runs a Next.js 14 (App Router) server INSIDE its main process on port
+1717 and shows it in a BrowserWindow. The UI and every API route are served
+by that one server. Data lives in SQLite via Prisma.
+
+Key files
+  electron/main.js                 startup order, supervision, quit cleanup
+  electron/modules/server.js       starts Next in-process on 1717
+  electron/modules/window-manager.js
+  electron/modules/runtime-manager.js   Python runtime (see 03)
+  electron/modules/coordinator.js, coordinator-proxy.js, swarm.js  (see 04)
+  electron/modules/pair-engine.js  PAIR engine adapter (see 08)
+  electron/modules/node-heartbeat.js    cluster heartbeat from main process
+  electron/modules/power-guard.js       no sleep while holding GPU layers
+  electron/modules/download-manager.js  Hugging Face downloads
+  lib/                             shared code (routes AND main process)
+  app/                             pages + API routes
+
+
+STARTUP ORDER (main.js)
+-----------------------
+  1. Single-instance lock. A second launch passes its arguments to the
+     running copy and exits (new in 2.1.0). --pair-engine and
+     --pair-engine-stop are handled here for PAIR.
+  2. CUDAWEB_USER_DATA, CUDAWEB_DOCUMENT_DIR, CUDAWEB_PEER_PORT=1717 are set
+     in the environment - the single source of truth for every child.
+  3. Coordinator admin token established; main-process heartbeat started.
+  4. Logging, database initialisation, window, IPC, menu.
+  5. Next server started on 1717 (production) and the window loads it.
+  6. PAIR engine adapter started on 127.0.0.1:31334.
+  7. Python runtime ensured in the background, supervised with backoff
+     (15 s -> 5 min, never gives up). When ready: coordinator, then block
+     server + gateway + LinkdOut under a supervisor.
+  8. NVIDIA driver check after 4 s (dialog; auto-download on Windows only).
+  9. Auto-update check if the build has a publish provider.
+
+On quit: trainings stopped, bootstrap stopped, PAIR engine, power guard,
+swarm processes and heartbeat stopped, download state saved.
+
+
+WHERE THINGS LIVE (userData)
+----------------------------
+  Windows  %APPDATA%\cudaweb
+  Linux    ~/.config/cudaweb
+  macOS    ~/Library/Application Support/cudaweb
+  (development builds use "cudaweb-client" instead of "cudaweb")
+
+  local-db/db.sqlite     application database
+  models/downloaded/     Hugging Face checkpoints
+  documents/             documents and attachments (only copy - see 12)
+  coordinator/           membership state, admin-token
+  cudawebdc-node.json    this machine's node credentials for heartbeats
+  runtime/               Python venv + bootstrap logs (see 03)
+  logs/                  application logs
+
+
+MAIN SCREENS
+------------
+  Projects / datasets / questions / distill / text-split   dataset building
+  Train, Trained models                                    fine-tuning, export
+  Hugging Face                                             model downloads
+  cudawebDC                                                cluster, placement
+  API Manager                                              endpoints + PAIR card
+  LinkdOut                                                 shared servers
+  Organization, Messages, File management, Profile
+
+
+INTERACTIONS
+------------
+  - The renderer only ever talks to http://localhost:1717.
+  - API routes reach Python services on loopback and the Electron main process
+    through globals (globalThis.__cudawebSwarm, __cudawebElectronApp,
+    __cudawebDownloadManager) because routes run in the same process.
+  - electron/modules/server.js stamps x-cudaweb-remote-address on every
+    request (overwriting any client value) so routes that must only answer
+    this machine can tell (used by /api/pair POST).
+
+
+KNOWN TRAPS
+-----------
+  - If something is already listening on 1717, the app points its window at
+    it instead of starting its own server. A stray `next start` then serves
+    the UI with none of the app's environment. Kill it before diagnosing.
+  - The renderer's timers are throttled when minimised; anything that must
+    keep running (heartbeat) lives in the main process.

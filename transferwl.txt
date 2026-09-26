@@ -1,0 +1,172 @@
+TRANSFERWL - GUIDANCE FOR CLAUDE CODE ON THE LINUX MACHINE
+===========================================================
+Audience: Claude Code (Opus 5.5) running on a Linux machine - Ubuntu x86_64 or
+an NVIDIA DGX Spark (arm64, DGX OS 7). Paste or point Claude at this file.
+
+Your job: build and install cudaweb 2.1.0 on THIS Linux machine, make it
+connect to the Windows cudaweb machines in the same organization, prove it
+works, and report back precisely. You are adapting the Linux side to the
+Windows side, not the other way round. The Windows build is the reference.
+
+
+0. GROUND RULES
+---------------
+  - One source tree serves every platform. Do not fork or "port" the code.
+    Fix Linux problems in the shared source, guarded by platform checks, and
+    keep Windows behaviour byte-for-byte identical.
+  - The project is not under git on Windows. Before editing, run
+    `git init && git add -A && git commit -m baseline` in your copy so every
+    change can be diffed and handed back.
+  - Ask the user before: sudo commands that change the system beyond
+    installing listed packages, firewall changes, installing drivers, and
+    anything that sends data off the machine.
+  - Report outcomes faithfully. Unverified is not "done".
+  - Read "engineering overview" (shipped next to this file) sections 05, 07,
+    13 and 14 before changing anything. They explain every port, path and
+    trap below.
+
+
+1. GET THE SOURCE
+-----------------
+The user copies "linux update.tar.gz" (or "linux update.zip") from the
+Windows machine's Desktop\cudaweb folder - USB, scp over Tailscale, or a
+share. Unpack it to ~/cudaweb-linux-update:
+  cd ~ && tar xzf "linux update.tar.gz" && mv "linux update" cudaweb-linux-update
+  (zip: unzip "linux update.zip" && mv "linux update" cudaweb-linux-update)
+Inside:
+  README - START HERE.txt
+  transferwl.txt                         this file
+  Hello cudaworld.txt                    user walkthrough
+  cudaweb 2.1 evaluation.txt             test checklist
+  engineering overview/                  documentation, one file per area
+  source/cudawebalpha/client             the application (Next.js + Electron)
+  source/cudawebalpha/cudawebDC          distributed inference engine (Python)
+  source/cudawebalpha/linkdout-backend   LinkdOut service (Python, stdlib only)
+  source/cudawebalphaL                   Linux build driver + README
+cudawebalpha/ and cudawebalphaL/ are already siblings under source/, which is
+what the build script expects (../cudawebalpha/client from cudawebalphaL).
+Excluded on purpose: node_modules, build output, Windows bundled Python,
+databases and logs. `pnpm install` restores dependencies.
+If unzip leaves scripts non-executable:  chmod +x source/cudawebalphaL/scripts/*.sh
+                                          source/cudawebalpha/client/*.sh
+
+
+2. PREREQUISITES
+----------------
+  uname -m                       # x86_64 -> amd64 package, aarch64 -> arm64 (DGX Spark)
+  nvidia-smi                     # driver must be r580+ (CUDA 13 wheels)
+  sudo apt install -y dpkg fakeroot python3 python3-venv build-essential
+  node -v                        # need Node 20+; if missing, install from nodejs.org or nodesource
+  npm i -g pnpm
+Python must be >= 3.12 (DGX OS 7 / Ubuntu 24.04 ship 3.12).
+
+
+3. BUILD AND INSTALL
+--------------------
+  cd ~/cudaweb-linux-update/source/cudawebalphaL
+  ./scripts/build-deb.sh
+It runs `pnpm install` then `node scripts/build-electron.js --platform=linux
+--arch=<this machine>` and copies the .deb and .AppImage into
+cudawebalphaL/dist. Expect 20-60 minutes.
+
+Before installing, sanity-check the package (a wrong "files" list once
+produced a 3.2 GB app.asar with every check green):
+  ls -la ../cudawebalpha/client/dist/linux-unpacked/resources/app.asar
+     -> expect a few hundred MB, not gigabytes
+  ls ../cudawebalpha/client/dist/linux-unpacked/resources/app.asar.unpacked/node_modules/@img/
+     -> must contain sharp-linux-<arch> (and NOT sharp-win32)
+  ls ../cudawebalpha/client/electron/generated/client/ | grep -i query_engine
+     -> must include a linux engine for this arch (arm64 on Spark)
+
+  sudo apt install ./dist/cudaweb-2.1.0-<arch>.deb
+  ls -la /opt/cudaweb/chrome-sandbox    # must be -rwsr-xr-x root root
+  cudaweb &                             # from a desktop session
+
+
+4. FIRST RUN
+------------
+  tail -f ~/.config/cudaweb/runtime/bootstrap.log
+The app installs the cu130 package set (~3 GB). A failure must now say
+"Bootstrap failed" with pip's reason - earlier builds falsely said success.
+Common fix: sudo apt install -y python3-venv.
+  curl -s http://127.0.0.1:1717/api/cudawebdc/v1/models   # app is serving
+  curl -s http://127.0.0.1:31334/v1/models                # PAIR engine adapter
+
+
+5. CONNECT TO WINDOWS
+---------------------
+Addresses: same LAN, or Tailscale on both (tailscale ip -4 shows 100.x).
+  a. On Windows (admin): Organization page > Create enrollment code; copy the
+     coordinator address shown there.
+  b. From Linux, prove reachability first:
+       curl -s http://<windows-addr>:31330/v1/health
+       curl -s http://<windows-addr>:1717/api/cudawebdc/v1/models
+     If these fail, it is network/firewall on the Windows side (per-program
+     Windows Firewall rule for cudaweb.exe) - not a Linux code problem.
+  c. Linux UI: cudawebDC tab > "Join an organization's network" > address +
+     code > Join.
+  d. Verify what this node advertised - on Windows:
+       curl -s http://127.0.0.1:1717/api/cudawebdc/nodes
+     This Linux node's dataAddress must be <LAN-or-100.x>:1717. If it is
+     172.17.x.x (docker0) or ends :31340, the 2.1.0 fix is not in the build.
+  e. From Windows to Linux:
+       curl -s http://<linux-addr>:1717/api/cudawebdc/v1/models
+     If this fails: sudo ufw status / firewall-cmd --list-all. postinst opens
+     1717 and 31330 to private ranges + 100.64.0.0/10 only if the firewall
+     was active at install time. Ask the user before adding rules.
+  f. Download the same model on both machines under the same id (e.g.
+     Qwen/Qwen3-4B), place it across both from the Windows cudawebDC tab, and
+     send a chat. Before 2.1.0 Linux nodes failed here with "does not have
+     this model" because they looked in ~/AppData.
+
+
+6. IF IT DOES NOT CONNECT - WHERE TO LOOK IN THE CODE
+-----------------------------------------------------
+  address choice      client/lib/network/overlay.js (bestDataAddress,
+                      routeSourceAddress), client/app/api/cudawebdc/join/route.js,
+                      cudawebDC/src/cudawebdc/net_address.py
+  model paths         client/lib/utils/platform-paths.js getDownloadedModelRoots,
+                      cudawebDC/src/cudawebdc/model_store.py
+  runtime install     client/bootstrap.sh, client/scripts/bootstrap-core.js,
+                      client/build-config.yaml (linux section)
+  process startup     client/electron/main.js, electron/modules/swarm.js,
+                      coordinator.js, coordinator-proxy.js
+  package scripts     client/build/deb/postinst, prerm
+  logs                ~/.config/cudaweb/logs/, cudawebDC tab > Save diagnostics
+Python tests: cd source/cudawebalpha/cudawebDC/tests && PYTHONPATH=../src
+  ~/.config/cudaweb/runtime/venv/bin/python -m pytest -q test_linux_node_paths.py
+
+
+7. DGX SPARK SPECIFICS
+----------------------
+  - arm64: the package MUST be built on the Spark (native modules).
+  - Docker's docker0 exists by default; confirm step 5d.
+  - GB10 unified memory: record what VRAM the node reports after joining
+    (cudawebDC tab on Windows). If it is 0 or absurd, placement will skip or
+    overload the node - report the nvidia-smi output and the reported value.
+  - NVIDIA PAIR for Linux: sudo apt install ./NVPAIR-Setup-*.deb (user's
+    download). cudaweb registers with it from API Manager > NVIDIA PAIR. PAIR
+    data lives in ~/.config/Nvidia Corporation/Personal AI Router.
+
+
+8. DO NOT
+---------
+  - Do not bind Python services to 0.0.0.0 to "fix" reachability; the design
+    is loopback + the app's own 1717/31330 (engineering overview 05).
+  - Do not reintroduce cloud file storage (S3).
+  - Do not run the app with stdout redirected from your shell to reproduce
+    bugs; it produces exceptions a normal launch never has.
+  - Do not build while a dev server (pnpm dev) is running.
+  - Do not change Windows-only code paths.
+
+
+9. REPORT BACK
+--------------
+Write ~/cudaweb-linux-report.txt with:
+  - uname -a, nvidia-smi, python3 -V, node -v
+  - build result, package size, app.asar size
+  - each check in sections 4 and 5: pass/fail with the command output
+  - the node's advertised dataAddress and reported VRAM
+  - every source change as `git diff` against the baseline commit, with the
+    reason for each
+Hand the report and diff to the user for the Windows side.

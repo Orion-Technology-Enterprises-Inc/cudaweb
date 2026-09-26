@@ -11,19 +11,13 @@
  */
 
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
+
+import { getDownloadedModelRoots } from '@/lib/utils/platform-paths';
 
 /** Where downloaded models live, in the order they are searched. */
 export function modelRoots() {
-  const roots = [];
-  const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-  // Both app-name variants: cudaweb-client in dev, cudaweb when packaged.
-  for (const appName of ['cudaweb-client', 'cudaweb']) {
-    roots.push(path.join(appData, appName, 'models', 'downloaded'));
-  }
-  roots.push(path.join(os.homedir(), '.cache', 'huggingface', 'hub'));
-  return roots;
+  return getDownloadedModelRoots();
 }
 
 /** A directory holding a config and at least one weights file. */

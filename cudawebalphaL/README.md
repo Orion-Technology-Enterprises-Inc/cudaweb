@@ -1,57 +1,61 @@
-# cudawebalphaL — CudaWeb Linux (.deb) build workspace
+# cudawebalphaL — CudaWeb Linux build workspace
 
-This folder builds the **Linux `.deb`** of CudaWeb. It deliberately does **not**
-contain a copy of the application source.
+This folder builds the **Linux `.deb` and AppImage** of CudaWeb, for x86_64
+Linux and for arm64 (NVIDIA DGX Spark / GB10 on DGX OS 7). It deliberately
+does **not** contain a copy of the application source.
 
 ## Why there is no source here
 
-`cudawebalpha/client` is the single codebase. Forking it into a second tree
-would give you two apps that drift apart within a week, and the Windows and
-Linux nodes have to speak the *same* wire protocol to peer with each other —
-which is the whole point of the Linux build existing.
+`cudawebalpha/client` is the single codebase. The Windows and Linux nodes have
+to speak exactly the same protocol to peer, and two copies of the source drift
+apart within a week.
 
-So this workspace holds only what is genuinely Linux-specific:
+    scripts/build-deb.sh        driver: builds ../cudawebalpha/client for THIS machine's arch
+    packaging/debian/           reference material only (see "Headless node" below)
+    dist/                       output: cudaweb-<version>-<arch>.deb / .AppImage
 
-    scripts/build-deb.sh        driver: builds ../cudawebalpha/client for linux
-    packaging/debian/           control-file fragments, desktop entry, systemd unit
-    packaging/postinst          -> symlinked from client/build/deb/postinst
-    dist/                       output: cudaweb_<version>_amd64.deb
+The package's install/remove scripts live with the source, in
+`../cudawebalpha/client/build/deb/{postinst,prerm}`.
 
 ## Building
 
-Run on Linux (or WSL2 with a working `dpkg-deb`). Cross-building a `.deb` from
-Windows is not supported — `electron-builder` needs `dpkg`/`fakeroot`.
+On the Linux machine itself (x86_64 builds amd64, a DGX Spark builds arm64):
 
 ```bash
+sudo apt install -y dpkg fakeroot python3 python3-venv
+# Node 20+ and pnpm
 cd cudawebalphaL
 ./scripts/build-deb.sh
 ```
 
-The script runs, in order:
+It runs `pnpm install` then `node scripts/build-electron.js --platform=linux
+--arch=<host>`, which is the same pipeline the Windows installer uses.
 
-1. `pnpm install` in `../cudawebalpha/client`
-2. `prisma generate` (the schema's `binaryTargets` already include
-   `debian-openssl-3.0.x` and `linux-musl-openssl-3.0.x`)
-3. `next build`
-4. `electron-builder --linux deb --x64`
-5. copies the artifact into `cudawebalphaL/dist/`
+## Windows ↔ Linux interop — the ports that are actually used
 
-## Windows ↔ Linux interop
+| Port  | Bound to | Who dials it | What it carries |
+|-------|----------|--------------|-----------------|
+| 1717  | all interfaces | peers | the app's own server: block traffic (`/api/cudawebdc/v1/blocks/*`), documents, LinkdOut |
+| 31330 | all interfaces | members | coordinator (forwarded inside the app to 31329) |
+| 31329 | loopback | the app | coordinator process |
+| 31331 | loopback | the app | gateway (OpenAI-compatible, tokenizer + LM head) |
+| 31333 | loopback | the app | block server |
+| 31334 | loopback | NVIDIA PAIR | cudaweb engine for PAIR (see `docs/PAIR-INTEGRATION.md`) |
+| 8100  | loopback | the app | LinkdOut service |
 
-Both platforms ship the same node identity and transport:
+Transport is plain HTTP on a private network or a Tailscale overlay; nodes
+authenticate with enrollment codes and per-node tokens. Only **1717 and 31330**
+need to be reachable from other machines, and `postinst` opens exactly those
+(ufw or firewalld) to private ranges and `100.64.0.0/10` (Tailscale) — the
+same scope as the Windows installer.
 
-| | value |
-|---|---|
-| coordinator | TCP **31330** |
-| gateway (OpenAI-compatible) | TCP **31331** |
-| block data plane | TCP **31332** |
-| transport | gRPC over TLS, mutual auth |
-| identity | X.509 issued by the cluster CA at enrollment |
+A node advertises the address the OS routes toward the coordinator it joined,
+so a Docker bridge (`docker0`, 172.17.0.1 — present on DGX OS by default) is
+never published as a node's address.
 
-Nothing in the node path uses a Unix socket, a named pipe, or a
-platform-specific IPC mechanism, so a Linux worker and a Windows worker join
-the same coordinator and route blocks to each other once both are approved.
+## Headless node
 
-The Windows installer opens the same three ports (`client/build/installer.nsh`)
-that `postinst` opens here, so a fresh install on either OS is reachable on a
-private network without further configuration.
+Not supported yet. The block server binds loopback and is reached through the
+app's port 1717, so a node needs the desktop app running.
+`packaging/debian/cudaweb-node.service` is kept only as a starting point and is
+not installed by the package.

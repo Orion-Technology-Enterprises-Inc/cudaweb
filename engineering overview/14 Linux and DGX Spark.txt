@@ -1,0 +1,71 @@
+CUDAWEB ENGINEERING OVERVIEW
+14 - LINUX AND DGX SPARK
+============================================================================
+Status: code complete for 2.1.0; NOT yet run on a Linux or DGX Spark machine.
+The companion guide for Claude Code on the Linux machine is
+Desktop\cudaweb\transferwl.txt.
+
+
+TARGETS
+-------
+  Ubuntu 22.04/24.04 x86_64 with an NVIDIA driver r580+
+  NVIDIA DGX Spark (GB10 Grace Blackwell, arm64, DGX OS 7 = Ubuntu 24.04)
+  Python 3.12 with venv (python3-venv), CUDA runtime from the cu130 wheels
+  (driver only - no CUDA toolkit needed).
+
+
+LINUX PATHS
+-----------
+  app            /opt/cudaweb   (launcher: cudaweb)
+  userData       ~/.config/cudaweb
+  models         ~/.config/cudaweb/models/downloaded
+  runtime        ~/.config/cudaweb/runtime/venv
+  logs           ~/.config/cudaweb/logs, ~/.config/cudaweb/runtime/bootstrap.log
+  PAIR data      ~/.config/Nvidia Corporation/Personal AI Router
+
+
+WHAT WAS BROKEN AND IS FIXED IN 2.1.0
+-------------------------------------
+  1. Advertised address was the first NIC - docker0 on DGX OS.     (05)
+  2. Model roots fell back to ~/AppData/Roaming.                    (07)
+  3. bootstrap.sh reported failed installs as success; sudo hung.   (03)
+  4. .deb never opened 1717; ufw rules were unscoped.               (05)
+  5. chrome-sandbox fixed at /opt/CudaWeb, app installs to /opt/cudaweb -
+     on Ubuntu 24.04 / DGX OS 7 (unprivileged user namespaces off) the app
+     would not start.
+  6. No arm64 build path; Prisma arm64 engine missing; Linux sharp binaries
+     excluded from the package (image handling broken).                 (13)
+  7. NVIDIA driver dialog offered a Windows .exe download on Linux; now shows
+     `sudo ubuntu-drivers install`.
+  8. Stale README claimed gRPC/TLS on 31330-31332; replaced with real ports.
+
+
+DGX SPARK NOTES
+---------------
+  - arm64: build the .deb ON the Spark. Every pinned Python wheel exists for
+    linux_aarch64 (checked 2026-09-26), including torch 2.13.0+cu130.
+  - Docker is present by default -> docker0 exists; 2.1.0 handles it.
+  - GB10 uses unified memory; nvidia-smi may report memory differently from a
+    discrete card. Placement reads VRAM from probes - watch the numbers the
+    node reports on first join and report anything odd.
+  - NVIDIA PAIR supports DGX Spark (Linux .deb). Each machine talks to its own
+    PAIR; see 08.
+
+
+FIRST-RUN CHECKLIST
+-------------------
+  sudo apt install -y python3 python3-venv
+  nvidia-smi                           # driver present, r580+
+  sudo apt install ./cudaweb-2.1.0-arm64.deb   (or amd64)
+  cudaweb                              # window opens
+  tail -f ~/.config/cudaweb/runtime/bootstrap.log   # cu130 set installs
+  curl http://127.0.0.1:1717/api/cudawebdc/v1/models
+  sudo ufw status                      # 1717, 31330 scoped (if ufw active)
+  Join the Windows coordinator; on Windows check this node's dataAddress is a
+  LAN or 100.x address with :1717.
+
+
+NOT SUPPORTED
+-------------
+  Headless nodes (no desktop session). packaging/debian/cudaweb-node.service
+  is a non-working starting point only.

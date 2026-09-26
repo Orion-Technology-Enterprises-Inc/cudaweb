@@ -1,0 +1,150 @@
+CUDAWEB 2.1.0 - EVALUATION INSTRUCTIONS
+=======================================
+Build: cudawebinstall.exe 2.1.0 (Windows x64), 2026-09-26.
+       221,113,232 bytes, SHA-256
+       c03f6c24a120e9814c102e99e82e8277a8f7ca7379bfb09d94e8b9e3ecf2e588
+       (previous 2.0.0 installer kept as cudawebinstall.exe.prev)
+Linux: no package yet. Build it ON the Linux machine (see section 6).
+
+
+1. WHAT CHANGED IN 2.1.0
+------------------------
+Linux connectivity and install (bugs found and fixed):
+  a. A node advertised the FIRST network adapter it found. On Linux that is
+     often docker0 (172.17.0.1, present on DGX OS by default); on Windows a
+     WSL/Hyper-V vEthernet adapter. Peers could not reach it. A node now
+     advertises the address the OS actually routes toward the coordinator it
+     joins, and Docker/libvirt/CNI bridges rank last. Default peer port is
+     1717 (was 31340, which nothing listens on).
+  b. Linux nodes looked for models under ~/AppData/Roaming, so they reported
+     "model not found" for models on their disk and every placement including
+     them was refused. One shared resolver now covers Windows, Linux
+     (~/.config/cudaweb and ~/.local/share/cudaweb) and macOS.
+  c. bootstrap.sh reported every failed Linux runtime install as success, and
+     tried `sudo` with no terminal (hang). Both fixed.
+  d. The .deb opened 31330-31332 but not 1717 (the port that carries layers,
+     documents and LinkdOut), and fixed chrome-sandbox under /opt/CudaWeb
+     instead of /opt/cudaweb, so the app would not start on Ubuntu 24.04 /
+     DGX OS 7. Both fixed; ufw and firewalld supported, scoped to private
+     ranges and Tailscale (100.64.0.0/10), same as Windows.
+  e. Linux build now supports arm64 (DGX Spark): Prisma arm64 engines, host-arch
+     builds, Linux-native sharp kept. All pinned Python wheels were checked to
+     exist for linux_aarch64 + CUDA 13 (cu130).
+  f. Only one cudaweb runs per user; a second launch focuses the first.
+
+NVIDIA PAIR:
+  g. cudaweb is a PAIR engine. It serves LM Studio's contract on loopback port
+     31334 and can be registered into PAIR's LM Studio slot (opt-in, one
+     button, reversible). Whatever cudaweb has loaded - on one machine or split
+     across machines over Tailscale - is then offered to every PAIR device.
+  h. "NVIDIA PAIR (router)" provider and API Manager preset (127.0.0.1:1234/v1).
+  i. Publishing a trained model to Ollama goes to THIS machine's Ollama engine
+     (11435 under PAIR), not PAIR's router, which could put it on another
+     paired machine.
+
+Already verified here (2026-09-26, PAIR 0.1.1 on this machine):
+  - PAIR accepted cudaweb's manifest, adopted the engine, listed its model on
+    127.0.0.1:1234/v1/models, and routed a chat completion to it as a PAIR
+    workload. Unregistering restored LM Studio. (Tested with the adapter in
+    front of a stub backend, before the 2.1.0 build existed.)
+  - Adapter routes, streaming, 501 guards, stop/start cycle: pass.
+  - Address selection picks Tailscale toward 100.x peers, Wi-Fi toward LAN.
+  - New Python tests (tests/test_linux_node_paths.py): 4 pass.
+
+NOT yet verified - this is what the evaluation is for:
+  - The packaged 2.1.0 app end to end.
+  - Any Linux or DGX Spark run. No Linux machine was available.
+  - A two-machine PAIR cluster.
+
+
+2. INSTALL (WINDOWS, EACH TEST MACHINE)
+---------------------------------------
+  1. Quit cudaweb (tray too). Run cudawebinstall.exe. Upgrading keeps data.
+  2. Launch. Help > About (or the installer name) should read 2.1.0.
+  3. First run on a new machine installs the Python runtime (10-30 min).
+     Logs: %APPDATA%\cudaweb\runtime\logs\
+
+
+3. SINGLE-MACHINE CHECKS (WINDOWS)
+----------------------------------
+  [ ] App starts; a second double-click brings the same window forward
+      instead of opening a second copy.
+  [ ] PowerShell:  Test-NetConnection 127.0.0.1 -Port 31334   -> True
+      curl http://127.0.0.1:31334/v1/models  -> {"object":"list","data":[...]}
+  [ ] API Manager shows an "NVIDIA PAIR" card with four status chips.
+  [ ] Load a model in the cudawebDC tab, then
+      curl http://127.0.0.1:31334/api/v1/models  lists it with loaded_instances.
+
+
+4. PAIR CHECKS (WINDOWS, PAIR INSTALLED)
+----------------------------------------
+  [ ] With PAIR running, the card shows "PAIR installed" and "PAIR running".
+  [ ] Click "Serve cudaweb through PAIR" > Register. Then fully quit and
+      restart NVIDIA PAIR (tray > Quit, then start it again).
+  [ ] PowerShell:
+        Get-NetTCPConnection -State Listen | ? LocalPort -in 1234,1235,31334
+      expect 1234 (lmstudio-proxy) and 31334 (cudaweb); NOT 1235.
+  [ ] curl http://127.0.0.1:1234/v1/models  lists cudaweb's loaded model.
+  [ ] Chat through PAIR:
+        curl http://127.0.0.1:1234/v1/chat/completions -H "content-type: application/json" ^
+          -d "{\"model\":\"<id from above>\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"
+      PAIR's Jobs view should show an LM Studio-slot job.
+  [ ] In a project, choose provider "NVIDIA PAIR (router)" and generate.
+  [ ] Quit cudaweb. PAIR should start it again when a request needs the
+      engine (it launches cudaweb.exe --pair-engine). Report whether it does.
+  [ ] Click "Stop serving through PAIR", restart PAIR: LM Studio returns on 1235.
+  Undo by hand if needed: delete
+    %LOCALAPPDATA%\Nvidia Corporation\Personal AI Router\engines\zz-cudaweb-engine.json
+  and restart PAIR.
+
+
+5. WINDOWS <-> LINUX / MULTI-MACHINE CHECKS
+-------------------------------------------
+  [ ] On the admin machine (cudawebDC tab) mint a join code.
+  [ ] On the other machine, join with it. In the admin's node list, the new
+      node's data address must be a LAN or 100.x Tailscale address with port
+      1717 - never 172.17.x.x, never a vEthernet address, never :31340.
+  [ ] From the admin machine:  curl http://<that address>/api/cudawebdc/v1/models
+      must answer (proves 1717 is reachable through the firewall).
+  [ ] Place a model across both machines (model downloaded on both). Chat.
+      Linux nodes previously failed here with "does not have this model".
+  [ ] Over Tailscale only (machines on different networks): repeat the join.
+
+
+6. LINUX / DGX SPARK
+--------------------
+  Build on the Linux machine itself (arm64 on the Spark, amd64 on x86):
+      sudo apt install -y dpkg fakeroot python3 python3-venv
+      (Node 20+, then: npm i -g pnpm)
+      cd cudawebalphaL && ./scripts/build-deb.sh
+      sudo apt install ./dist/cudaweb-2.1.0-<arch>.deb
+  [ ] App window opens (chrome-sandbox fix).
+  [ ] Runtime install completes, or fails WITH an error (not a false success).
+      Log: ~/.config/cudaweb/runtime/bootstrap.log
+  [ ] sudo ufw status  shows 1717 and 31330 from private ranges / 100.64.0.0/10
+      (only if ufw was active at install time).
+  [ ] nvidia-smi shows the GPU; the runtime installs the cu130 package set.
+  [ ] Join the Windows admin's cluster (section 5).
+
+
+7. WHAT TO SEND BACK WHEN SOMETHING FAILS
+-----------------------------------------
+  Windows: cudawebDC tab > Save diagnostics  (writes
+           %APPDATA%\cudaweb\logs\cudaweb-diagnostics.txt), plus
+           %APPDATA%\cudaweb\logs\ and %APPDATA%\cudaweb\runtime\logs\
+  Linux:   ~/.config/cudaweb/logs/ and ~/.config/cudaweb/runtime/bootstrap.log
+  PAIR:    %LOCALAPPDATA%\Nvidia Corporation\Personal AI Router\logs\nvpair.jsonl
+  Always:  the machine's OS, GPU, and which step number failed.
+
+
+8. KNOWN LIMITS
+---------------
+  - PAIR routes whole requests to one machine and only to its two built-in
+    engine types, so cudaweb occupies the LM Studio slot on machines where it
+    is registered. A first-class "cudaweb" engine needs NVIDIA to add it.
+  - PAIR's facades accept plaintext only from loopback. Each machine talks to
+    its OWN PAIR; machines reach each other through PAIR's pairing (mTLS).
+  - Through PAIR, cudaweb does not download, load, unload or delete models;
+    those stay in the cudaweb app. Embeddings are not served through PAIR yet.
+  - If PAIR stops an engine it adopted, it may terminate cudaweb itself.
+  - Headless Linux nodes are not supported; the desktop app must run.

@@ -1,6 +1,6 @@
 {
   "name": "cudaweb-client",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "author": {
     "name": "Orion Technology Enterprises",
@@ -219,7 +219,7 @@
           "read-yaml-config.js",
           "logger.js",
           "runtime-probe.js",
-        "collect-install-diagnostics.ps1"
+          "collect-install-diagnostics.ps1"
         ]
       },
       {
@@ -275,20 +275,53 @@
         {
           "target": "deb",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         },
         {
           "target": "AppImage",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         }
       ],
       "category": "Science",
       "maintainer": "Orion Technology Enterprises <ernest@oriontechenterprises.com>",
       "icon": "public/icon.png",
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      "artifactName": "${productName}-${version}-${arch}.${ext}",
+      "files": [
+        "node_modules/@prisma/client/**/*",
+        "node_modules/**/*",
+        "electron/**/*",
+        "lib/**/*",
+        "package.json",
+        "public/**/*",
+        "locales/**/*",
+        ".next/**/*",
+        "!node_modules/.prisma/**/*",
+        "!node_modules/.cache/**/*",
+        "!node_modules/.bin/**/*",
+        "!node_modules/.vite/**/*",
+        "!**/*.{md,map}",
+        "!**/*.{md,map,ts,flow,mk,d.ts.map}",
+        "!**/node_modules/**/{test,tests,__tests__,spec,__mocks__}/**",
+        "!**/{.eslintrc,.eslintrc.js,.eslintrc.json,.prettierrc,.editorconfig,.nvmrc}",
+        "!**/{CHANGELOG,readme}*",
+        "!**/node_modules/**/*.{c,cc,cpp,h,hpp,gyp,gypi}",
+        "!**/node_modules/.bin/**",
+        "!.next/cache/**",
+        "!**/.next/cache/**",
+        "!**/@img/sharp-{darwin,win32,wasm32,freebsd,webcontainers}*/**",
+        "!**/@next/swc-*/**",
+        "!**/@prisma/engines/**/*windows*",
+        "!**/@prisma/engines/**/*darwin*",
+        "!**/.prisma/client/*windows*",
+        "!**/.prisma/client/*darwin*",
+        "!**/.prisma/client/query_engine-windows*",
+        "!**/.prisma/client/libquery_engine-darwin*"
+      ]
     },
     "win": {
       "target": [
@@ -326,7 +359,7 @@
         "libsecret-1-0"
       ],
       "recommends": [
-        "nvidia-driver-570 | nvidia-driver-535",
+        "nvidia-driver-580-open | nvidia-driver-580",
         "python3-venv (>= 3.12)"
       ],
       "afterInstall": "build/deb/postinst",

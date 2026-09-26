@@ -1,0 +1,44 @@
+CUDAWEB ENGINEERING OVERVIEW
+15 - DIAGNOSTICS AND LOGS
+============================================================================
+
+FILES
+-----
+                        Windows                                   Linux
+  app logs              %APPDATA%\cudaweb\logs\                   ~/.config/cudaweb/logs/
+  diagnostics           ...\logs\cudaweb-diagnostics.txt          same under ~/.config
+  bootstrap (per run)   %APPDATA%\cudaweb\runtime\logs\           ~/.config/cudaweb/runtime/logs/
+  bootstrap (all)       %APPDATA%\cudaweb\runtime\bootstrap.log   ~/.config/cudaweb/runtime/bootstrap.log
+  PAIR                  %LOCALAPPDATA%\Nvidia Corporation\Personal AI Router\logs\nvpair.jsonl
+  (development builds: cudaweb-client instead of cudaweb; read nextjs-*.log,
+   the app-*.log can be stale)
+
+  cudawebDC tab > Save diagnostics writes cudaweb-diagnostics.txt; its header
+  names the coordinator that machine resolved and its peer port.
+
+  Windows collector (read-only, one file to the Desktop):
+    powershell -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\cudaweb\resources\scripts\collect-install-diagnostics.ps1"
+  Guide: resources\INSTALL-TROUBLESHOOTING.md
+
+
+QUICK PROBES
+------------
+  curl http://127.0.0.1:1717/api/cudawebdc/v1/models     app + model list
+  curl http://127.0.0.1:1717/api/cudawebdc/nodes         cluster as this node sees it
+                                                         (coordinatorUrl, coordinatorError)
+  curl http://127.0.0.1:31330/v1/health                  coordinator
+  curl http://127.0.0.1:31334/v1/models                  PAIR engine adapter
+  curl http://127.0.0.1:1717/api/pair                    PAIR status as cudaweb sees it
+  Windows: Get-NetTCPConnection -State Listen | ? LocalPort -in 1717,31330,31334,1234,11434
+  Linux:   ss -tlnp | grep -E '1717|3133|1234|11434'
+
+
+READING SYMPTOMS
+----------------
+  node enrolled but times out     -> its dataAddress (05); firewall on 1717
+  "node does not have this model" -> model roots (07); model not on that disk
+  stuck on "Checking Python"      -> bootstrap log; locked venv; python3-venv
+  exited with code 3221225794     -> 0xC0000005 in the CUDA allocator: card full
+  ask the PEER what it sees before assuming this node is wrong
+  do not launch the app from an agent shell to reproduce - it produces
+  exceptions that never happen in a normal session

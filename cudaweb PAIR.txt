@@ -1,0 +1,242 @@
+================================================================================
+INSTRUCTIONS FOR GOOGLE GEMINI
+BUILD A PRESENTATION DECK: "cudaweb PAIR"
+================================================================================
+
+Prepared by: Orion Technology Enterprises
+For:         Gemini (Google Slides / Gemini Canvas)
+Deck title:  cudaweb PAIR
+Subtitle:    Beyond one room: the workshop engine for NVIDIA Personal AI Router
+Audience:    NVIDIA PAIR / AI-on-RTX product and partnership leads, and
+             technical buyers evaluating local AI for a team.
+Length:      14 slides, in the order given. Do not add, merge or pad.
+
+
+--------------------------------------------------------------------------------
+0. HOW TO USE THIS DOCUMENT
+--------------------------------------------------------------------------------
+Everything below is an instruction to you, Gemini. For each slide you get:
+    TITLE     the headline
+    GOAL      what the slide must achieve
+    ON SLIDE  the words on the slide - short, this deck is spoken
+    SPEAKER   the notes pane
+    VISUAL    what to draw
+Follow the claim rules in section 2 exactly. When a slide says [TO FILL],
+leave a clearly marked placeholder; never invent the value.
+
+
+--------------------------------------------------------------------------------
+1. FACTS YOU MAY USE
+--------------------------------------------------------------------------------
+NVIDIA PAIR (Personal AI Router), public beta 0.1.1, open source (Apache-2.0):
+  - Pairs Windows 11, Linux/DGX OS and macOS machines with RTX GPUs, DGX Spark
+    or Apple M4+ that are on the SAME local network (mDNS discovery, six-digit
+    PIN pairing, mTLS between nodes).
+  - Gives apps one local endpoint (Ollama-compatible on 11434, OpenAI /
+    LM Studio-compatible on 1234) and routes each request to ONE eligible
+    machine by model availability and load.
+  - Does not pool VRAM or split a model across machines.
+  - Supports two engines: Ollama and LM Studio.
+
+cudaweb (Orion Technology Enterprises), version 2.1.0:
+  - Desktop app for Windows and Linux (x64; arm64 for DGX Spark built on the
+    Spark) using NVIDIA GPUs.
+  - Downloads open-weight models from Hugging Face; runs them on one machine
+    or SPLITS ONE MODEL'S LAYERS ACROSS SEVERAL MACHINES and serves the result
+    through one OpenAI-compatible endpoint.
+  - Generates training datasets from the user's own documents, fine-tunes
+    (LoRA/QLoRA) locally, exports GGUF for Ollama or serves the merged model.
+  - Machines join an organization with an enrollment code. They connect over
+    the local network OR over a Tailscale overlay, so machines in different
+    homes, offices or cities join the same cluster with no router changes.
+  - Is now a PAIR engine: cudaweb registers into PAIR's LM Studio slot with
+    one button, and PAIR then routes requests to cudaweb like any engine.
+    Whatever cudaweb serves - including a model split across machines over
+    Tailscale - becomes available to every PAIR device.
+
+Proof points you may state exactly as written:
+  - Two machines over Tailscale (RTX 4050 laptop + RTX 5070, 37 ms apart)
+    served Qwen3-4B split 25/11 layers with coherent output, about 2 seconds
+    per token, 2026-08-22.
+  - 2026-09-26: real NVIDIA PAIR 0.1.1 accepted cudaweb's engine manifest,
+    listed cudaweb's model on PAIR's endpoint, and routed a chat request
+    through PAIR's scheduler to cudaweb. (Test used cudaweb's engine adapter
+    over a stand-in backend; the full 2.1.0 app end to end is in evaluation.)
+
+
+--------------------------------------------------------------------------------
+2. CLAIM RULES - IMPORTANT
+--------------------------------------------------------------------------------
+  - No invented benchmarks, user counts, revenue, customer names or quotes.
+  - Never say cudaweb makes wide-area inference FAST. Say it makes it
+    POSSIBLE and PRIVATE. Speed across sites is limited by network round trip
+    per token; say so on slide 9.
+  - Never imply NVIDIA endorses cudaweb or that cudaweb is an official PAIR
+    engine. Today it occupies the LM Studio slot through PAIR's documented
+    engine-manifest mechanism. The ASK is a first-class slot.
+  - Do not claim DGX Spark runs cudaweb today. Say: arm64 build path complete,
+    hardware validation [TO FILL].
+  - Do not say "anyone on the internet". Say "machines you invite, over an
+    overlay you control". Tailscale is the customer's own tailnet.
+  - Do not disparage LM Studio. It is a good consumption tool; the contrast is
+    consumption versus production and one room versus many.
+
+
+--------------------------------------------------------------------------------
+3. DESIGN
+--------------------------------------------------------------------------------
+  - 16:9, near-black background (#0B0F0C), NVIDIA green (#76B900) as the one
+    accent, white and mid-grey type. Headlines 32-40 pt, body >= 18 pt,
+    max six body lines.
+  - Real diagrams only: boxes, arrows, network maps. No stock photos, robots,
+    glowing brains.
+  - Comparisons as tables. cudaweb logo bottom-left, slide number bottom-right
+    (not on the title slide).
+  - Tone: engineer to engineer. Short declarative sentences. No "leverage",
+    "revolutionize", "game-changing", "unlock".
+
+
+--------------------------------------------------------------------------------
+4. SLIDES
+--------------------------------------------------------------------------------
+
+SLIDE 1 - TITLE
+  ON SLIDE  cudaweb PAIR
+            Beyond one room: the workshop engine for NVIDIA Personal AI Router
+            Orion Technology Enterprises
+  VISUAL    Four GPU machine icons in two separate rooms, linked by a green
+            dashed line labelled "Tailscale"; a small PAIR router icon in one room.
+
+SLIDE 2 - PAIR SOLVED THE ROOM
+  GOAL      Show we understand and respect PAIR.
+  ON SLIDE  PAIR turns the RTX PCs and DGX Sparks in one home or office into
+            one endpoint.
+            - Automatic discovery on the local network
+            - One address for every app: 11434 and 1234
+            - Each request goes to the machine that has the model
+  SPEAKER   PAIR removes the "which box is free" problem. Apps keep pointing at
+            the same local address.
+  VISUAL    One room, three machines, PAIR box, arrows from one app to one machine.
+
+SLIDE 3 - TWO LIMITS PAIR LEAVES OPEN
+  ON SLIDE  1. One room: discovery and pairing are local-network only.
+            2. One machine per request: a model must fit on a single box.
+            Its engines, Ollama and LM Studio, only run models.
+  SPEAKER   State these as PAIR's documented design, not as flaws.
+  VISUAL    Two callouts on the slide-2 diagram: a wall at the room edge; a
+            model too large for any single card.
+
+SLIDE 4 - CONSUMPTION VS PRODUCTION
+  ON SLIDE  Table:
+                                  LM Studio        cudaweb
+            Run a model           yes              yes
+            Model larger than     no               split across machines
+              one machine
+            Build a dataset from  no               yes
+              your documents
+            Fine-tune locally     no               LoRA / QLoRA
+            Export to Ollama      no               GGUF
+            Machines in other     no               yes, over Tailscale
+              locations
+            OpenAI-compatible API yes              yes
+  SPEAKER   LM Studio is excellent at running a model someone else made.
+            cudaweb makes models and runs the ones that do not fit one card.
+  VISUAL    The table, cudaweb column highlighted in green.
+
+SLIDE 5 - CUDAWEB IN ONE PICTURE
+  ON SLIDE  Your documents -> dataset -> fine-tune -> your model -> served
+            from every GPU you own, as one endpoint.
+  VISUAL    Left-to-right pipeline; the final stage fans out to several GPU
+            machines feeding one "OpenAI API" box.
+
+SLIDE 6 - ONE MODEL, SEVERAL MACHINES
+  ON SLIDE  cudaweb places a model's layers across machines by their free
+            memory. One gateway walks each token through them.
+            Proven: Qwen3-4B, 25 + 11 layers, RTX 4050 + RTX 5070, over
+            Tailscale, coherent output.
+  SPEAKER   Placement reads layer sizes from the model files; each machine
+            keeps what fits on its card and spills the rest to system RAM.
+  VISUAL    A model drawn as a stack of 36 layers split into two coloured
+            blocks, each block on a machine, arrows between them.
+
+SLIDE 7 - BEYOND THE ROOM: TAILSCALE
+  GOAL      The core differentiator.
+  ON SLIDE  Bring in machines from everyone you invite - a colleague's
+            workstation, a lab's DGX Spark, a home RTX PC.
+            - Enrollment code from your organization admin
+            - Tailscale overlay you control: encrypted, no router changes
+            - cudaweb detects the overlay and prefers it automatically
+  SPEAKER   PAIR's discovery ends at the local network. cudaweb's cluster does
+            not: any machine in the customer's tailnet can join.
+  VISUAL    A map with three locations (home, office, lab), each with GPU
+            icons, joined by green tailnet links into one cluster ring.
+
+SLIDE 8 - HOW CUDAWEB PLUGS INTO PAIR
+  ON SLIDE  One button in cudaweb registers it as a PAIR engine.
+            PAIR starts it, health-checks it, lists its models and routes to
+            it - exactly like LM Studio.
+            Every PAIR device now reaches models that span locations.
+  SPEAKER   Uses PAIR's published engine-manifest mechanism. Verified with
+            PAIR 0.1.1: manifest accepted, model listed, chat routed.
+  VISUAL    PAIR box in one room; its "LM Studio slot" arrow goes to a cudaweb
+            box; cudaweb box connects over Tailscale to machines in other rooms.
+
+SLIDE 9 - WHAT IT COSTS, HONESTLY
+  ON SLIDE  Splitting a model across sites costs one network round trip per
+            machine per token.
+            Measured: ~2 s per token across a 37 ms link, two machines.
+            Best use: models too large for one card, private data, idle
+            hardware - not lowest latency.
+  SPEAKER   Keep hops few; place a model within one site when it fits.
+  VISUAL    Simple timeline of one token crossing two machines.
+
+SLIDE 10 - PRIVACY BY ARCHITECTURE
+  ON SLIDE  - Prompts, documents and models stay on machines you enroll
+            - No cloud file storage: documents are served peer to peer
+            - Only two ports face the network; everything else is loopback
+            - PAIR's endpoints are loopback-only; machines talk through PAIR
+              pairing or your tailnet
+  VISUAL    Machine outline with two labelled open ports (1717, 31330), all
+            other services drawn inside.
+
+SLIDE 11 - WINDOWS, LINUX, DGX SPARK
+  ON SLIDE  Windows installer today. Linux .deb and AppImage for x64 and
+            arm64, built on the target machine.
+            DGX Spark: arm64 build path and CUDA 13 packages complete;
+            hardware validation [TO FILL].
+  VISUAL    Three columns with OS logos drawn as simple text labels.
+
+SLIDE 12 - WHY THIS GROWS RTX DEMAND
+  ON SLIDE  Running a model uses a GPU for minutes.
+            Making one - datasets, fine-tuning, evaluation - uses it for hours.
+            Pooling machines across locations gives teams a reason to add RTX
+            PCs and Sparks instead of cloud subscriptions.
+  SPEAKER   This is the strategic argument; state it as reasoning, not data.
+  VISUAL    Two bars labelled "run" and "make" with no numbers on the axis.
+
+SLIDE 13 - THE ASK
+  ON SLIDE  1. A first-class "cudaweb" engine type in PAIR, alongside Ollama
+               and LM Studio - so cudaweb need not take the LM Studio slot.
+            2. Co-validation on DGX Spark.
+            3. A path for PAIR-routed requests to reach cudaweb clusters that
+               span a customer's tailnet.
+  VISUAL    Three numbered cards.
+
+SLIDE 14 - TRY IT
+  ON SLIDE  Install cudaweb on two machines, join with a code, turn on
+            Tailscale, load one model across both, then register cudaweb in
+            PAIR from API Manager.
+            Contact: [TO FILL]
+  VISUAL    Five small step icons in a row.
+
+
+--------------------------------------------------------------------------------
+5. FINAL CHECK BEFORE YOU OUTPUT
+--------------------------------------------------------------------------------
+  - Exactly 14 slides, in order.
+  - Every number on a slide appears in section 1.
+  - Slides 9, 11 and 13 keep their honesty statements.
+  - No slide implies NVIDIA endorsement or that cudaweb is already an official
+    PAIR engine.
+  - [TO FILL] placeholders are left visible.
+================================================================================

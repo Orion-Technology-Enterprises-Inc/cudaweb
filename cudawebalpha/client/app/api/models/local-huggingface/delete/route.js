@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
+
+import { getDownloadedModelRoots } from '@/lib/utils/platform-paths';
 
 /**
  * Delete a downloaded model directory.
@@ -21,13 +22,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function modelRoots() {
-  const roots = [];
-  const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-  for (const appName of ['cudaweb-client', 'cudaweb']) {
-    roots.push(path.join(appData, appName, 'models', 'downloaded'));
-  }
-  roots.push(path.join(os.homedir(), '.cache', 'huggingface', 'hub'));
-  return roots;
+  return getDownloadedModelRoots();
 }
 
 /** True when `target` is inside `root` - the check that makes this safe. */
