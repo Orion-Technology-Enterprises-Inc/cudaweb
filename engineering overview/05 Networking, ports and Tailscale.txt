@@ -14,6 +14,8 @@ PORTS
   31333  127.0.0.1       python block server   the app       this machine's layers
   31334  127.0.0.1       cudaweb (PAIR engine) NVIDIA PAIR   see 08
   8100   127.0.0.1       python LinkdOut       the app       see 11
+  8765   127.0.0.1 (ON THE ROBOT)  robot agent  robot software  see 17; robots call the
+                                                             host on 1717 and open no port
 
   NVIDIA PAIR's own ports, for reference (do not collide with cudaweb):
   11434 / 1234 PAIR facades (loopback plaintext only), 11435 / 1235 real

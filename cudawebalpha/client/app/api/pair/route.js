@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import pair from '@/lib/pair/pair';
+import localCaller from '@/lib/utils/local-caller';
 
 /**
  * NVIDIA PAIR on this machine.
@@ -22,6 +23,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const { pairStatus, registerWithPair, unregisterFromPair } = pair.default || pair;
+const { fromThisMachine } = localCaller.default || localCaller;
 
 function executablePath() {
   const app = globalThis.__cudawebElectronApp;
@@ -35,20 +37,8 @@ export async function GET() {
   return NextResponse.json({ ...status, executable: executablePath() });
 }
 
-/**
- * True only for a caller on this machine.
- *
- * The app's server is reachable by peers on 1717, and this route writes into
- * another program's configuration. electron/modules/server.js stamps the real
- * socket address; when that header is absent (next dev) the caller is the
- * local dev server's own client, which is loopback by construction.
- */
-function fromThisMachine(request) {
-  const stamped = request.headers.get('x-cudaweb-remote-address');
-  if (stamped === null) return process.env.NODE_ENV === 'development';
-  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(stamped);
-}
-
+// POST writes into another program's configuration, so only this machine may
+// call it - see lib/utils/local-caller.js.
 export async function POST(request) {
   if (!fromThisMachine(request)) {
     return NextResponse.json({ ok: false, error: 'Only this machine can change its PAIR registration.' }, { status: 403 });

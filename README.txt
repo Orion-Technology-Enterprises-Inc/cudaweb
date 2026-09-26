@@ -1,12 +1,14 @@
 CUDAWEB
 =======
 Distributed CUDA inference and fine-tuning desktop app (Windows, Linux,
-DGX Spark), with NVIDIA PAIR engine support. Orion Technology Enterprises.
+DGX Spark), with NVIDIA PAIR engine support and NVIDIA Jetson / Orin
+robot connectivity (Robotics tab). Orion Technology Enterprises.
 
   cudawebalpha/client            application (Next.js + Electron) - all platforms
   cudawebalpha/cudawebDC         distributed inference engine (Python)
   cudawebalpha/linkdout-backend  LinkdOut service (Python, standard library)
   cudawebalphaL                  Linux .deb / AppImage build driver
+  cudawebalpha/client/python/services/robotics   Jetson robot agent + ROS 2 bridge
   engineering overview/          one document per area - start with 00
   Hello cudaworld.txt            connecting Windows and Linux users
   transferwl.txt                 guide for Claude Code on the Linux machine

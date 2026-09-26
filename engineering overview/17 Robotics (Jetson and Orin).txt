@@ -1,0 +1,116 @@
+CUDAWEB ENGINEERING OVERVIEW
+17 - ROBOTICS (NVIDIA JETSON AND ORIN EDGE DEVICES)
+============================================================================
+Added in 2.2.0. Sidebar tab: Robotics (/robotics).
+
+WHAT IT DOES
+------------
+Connects NVIDIA Jetson / Orin edge devices - the computers inside robots -
+to a cudaweb machine running Windows or Linux:
+  - pair a device with a one-time code
+  - live telemetry: model, JetPack/L4T, CUDA, CPU and GPU load, memory,
+    temperatures, power draw, nvpmodel power mode, ROS 2 distro
+  - send commands: ping, test prompt, messages for robot software
+  - robot software uses cudaweb's models through a local OpenAI-compatible
+    endpoint on the robot - a model on this GPU, or split across a cudawebDC
+    cluster over Tailscale
+  - optional ROS 2 bridge (topics in and out)
+
+Why an agent and not the full app on the Jetson: cudaweb's ML runtime uses
+the cu130 wheels for x86_64 and Grace (SBSA) arm64. Jetson Orin on JetPack 5/6
+uses NVIDIA's Jetson-specific CUDA stack, which those wheels do not target. The
+agent needs no CUDA and no packages, so it runs on any JetPack. (Jetson AGX
+Thor on JetPack 7 moves to the SBSA stack; running the full app there is
+untested.)
+
+
+PIECES
+------
+  Robot side (python/services/robotics/, served by the host for download)
+    cudaweb_robot_agent.py   standard library only, Python 3.8+
+      pair / run / status / telemetry / install-service
+      config: ~/.config/cudaweb-robot/config.json (token, mode 600)
+      local API on 127.0.0.1:8765 (loopback only):
+        GET  /v1/models, POST /v1/chat/completions  -> host, token added
+        GET  /commands?wait=N                        message/custom commands
+        POST /commands/<id>/result                   answer them
+        GET  /status
+      telemetry: one long-running `tegrastats --interval 2000`; fallback to
+      /proc, /sys thermal zones, Jetson GPU load node, nvidia-smi
+    cudaweb_ros2_bridge.py   rclpy node: /cudaweb/prompt -> /cudaweb/response,
+                             host messages -> /cudaweb/command
+    test_robot_agent.py      parser tests (tegrastats lines from JetPack 4/5/6)
+
+  Host side (client/)
+    lib/robotics/store.js    robots, pairing codes, telemetry (last 60),
+                             commands (last 50) in <userData>/robotics/robots.json
+                             (JSON, not Prisma: no migration; tokens SHA-256 hashed)
+    lib/utils/local-caller.js  fromThisMachine / bearerToken helpers
+    app/api/robotics/...     routes below
+    app/robotics/page.js     the tab
+    components/Sidebar       "Robotics" entry
+
+
+API
+---
+  From this machine only (loopback; x-cudaweb-remote-address stamp):
+    GET    /api/robotics                          robots, codes, host addresses
+    POST   /api/robotics/pair {name?}             one-time code, 15 min, single use
+    PATCH  /api/robotics/robots/:id {name}
+    DELETE /api/robotics/robots/:id               unpair; token dies
+    POST   /api/robotics/robots/:id/commands {type, payload}
+             ping | prompt {prompt, model?, max_tokens?} | message | custom
+  From robots:
+    POST   /api/robotics/enroll {code, name?, info}   -> {robotId, token}  (code is the credential;
+                                                          20 bad codes / 10 min -> 429)
+    POST   /api/robotics/heartbeat  (Bearer token)    telemetry in, queued commands out
+    POST   /api/robotics/results    (Bearer token)
+    GET    /api/robotics/v1/models, POST /api/robotics/v1/chat/completions (Bearer token)
+             forwarded to /api/cudawebdc/v1 - single or cluster models, streaming kept
+  Public:
+    GET    /api/robotics/agent[?file=ros2]            the agent / bridge source
+
+
+FLOW
+----
+  Robotics tab: Create pairing code -> copy the one-liner ->
+  on the Jetson:
+    curl -fsSL http://<host>:1717/api/robotics/agent -o cudaweb_robot_agent.py &&
+    python3 cudaweb_robot_agent.py pair --host <host>:1717 --code ABCD-2345
+    python3 cudaweb_robot_agent.py install-service     (systemd user unit)
+    sudo loginctl enable-linger $USER                   (headless robots)
+  The agent checks in every 3 s (backs off to 30 s when the host is away).
+  Commands are delivered on the next check-in. Offline after 20 s silence.
+
+
+NETWORK
+-------
+The robot opens no port. It calls the host on 1717, which the Windows and
+Linux installers already open to private ranges and Tailscale. So a robot on
+a different network works when both are in the same tailnet (Tailscale runs
+on Jetson/arm64). The Robotics tab offers the host's Tailscale address first.
+Agent-to-host traffic is HTTP with the robot's token; use Tailscale across any
+network you do not trust.
+
+
+VERIFIED (2026-09-26, Windows host, agent run on the same Windows machine)
+------------------------------------------------------------------------
+  pairing (bad code refused, code single-use), heartbeat, online status,
+  ping round trip, message -> robot software (/commands long-poll) -> result,
+  prompt path host->robot->host inference (reached the real completions
+  route; no model was loaded, so it reported that error correctly), token
+  required on every robot route (401), robot-inaccessible paths (404),
+  agent/bridge download, the Robotics tab UI (code, one-liner, device card,
+  command history). tegrastats parser: 6 tests on JetPack 4/5/6 sample lines.
+NOT verified: a real Jetson, tegrastats live, install-service/systemd, the
+ROS 2 bridge, a Linux host, inference with a loaded model.
+
+
+LIMITS AND NEXT STEPS
+---------------------
+  - Commands are request/response messages, not real-time control; latency is
+    the heartbeat interval (3 s). Motion control belongs on the robot.
+  - No camera/video streaming yet; vision needs a VLM loaded on the host and
+    images sent through /v1/chat/completions (single-machine path).
+  - No fleet groups, no over-the-air agent update (re-download to update).
+  - Robots are paired to ONE host machine; they do not roam between hosts.

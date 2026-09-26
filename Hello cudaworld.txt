@@ -63,6 +63,14 @@ STEP 7 - SAY HELLO
   4. Any app that speaks the OpenAI API can use it at
        http://127.0.0.1:1717/api/cudawebdc/v1
 
+OPTIONAL - CONNECT A ROBOT (NVIDIA Jetson / Orin)
+  1. Robotics tab > Create pairing code. Copy the command it shows.
+  2. On the Jetson (same network, or on your Tailscale): paste the command,
+     then run:  python3 cudaweb_robot_agent.py install-service
+  3. The robot appears in the Robotics tab with live telemetry. Press Ping,
+     then Run a test prompt (load a model first in cudawebDC).
+  Software on the robot uses http://127.0.0.1:8765/v1 as an OpenAI endpoint.
+
 OPTIONAL - NVIDIA PAIR
   If NVIDIA PAIR is installed on a machine: API Manager > NVIDIA PAIR >
   "Serve cudaweb through PAIR", then restart PAIR. Every PAIR device can now

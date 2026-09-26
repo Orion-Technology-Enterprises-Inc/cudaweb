@@ -28,6 +28,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import DashboardIcon from '@mui/icons-material/Dashboard';
 import GroupsIcon from '@mui/icons-material/Groups';
 import HubIcon from '@mui/icons-material/Hub';
+import PrecisionManufacturingIcon from '@mui/icons-material/PrecisionManufacturing';
 import VpnKeyIcon from '@mui/icons-material/VpnKey';
 import ForumIcon from "@mui/icons-material/Forum";
 import ExpandLess from '@mui/icons-material/ExpandLess';
@@ -118,6 +119,14 @@ const NAV_ITEMS = {
       label: "cudawebDC",
       getPath: () => "/cudawebdc",
       isActive: (pathname) => pathname.startsWith("/cudawebdc"),
+      comingSoon: false,
+    },
+    {
+      // NVIDIA Jetson / Orin edge devices paired with this machine.
+      icon: PrecisionManufacturingIcon,
+      label: "Robotics",
+      getPath: () => "/robotics",
+      isActive: (pathname) => pathname.startsWith("/robotics"),
       comingSoon: false,
     },
     {

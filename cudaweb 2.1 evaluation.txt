@@ -1,4 +1,4 @@
-CUDAWEB 2.1.0 - EVALUATION INSTRUCTIONS
+CUDAWEB 2.1.0 / 2.2.0 - EVALUATION INSTRUCTIONS
 =======================================
 Build: cudawebinstall.exe 2.1.0 (Windows x64), 2026-09-26.
        221,113,232 bytes, SHA-256
@@ -148,3 +148,35 @@ NOT yet verified - this is what the evaluation is for:
     those stay in the cudaweb app. Embeddings are not served through PAIR yet.
   - If PAIR stops an engine it adopted, it may terminate cudaweb itself.
   - Headless Linux nodes are not supported; the desktop app must run.
+
+9. ROBOTICS (2.2.0) - JETSON / ORIN
+-----------------------------------
+  On the cudaweb host (Windows or Linux):
+  [ ] Sidebar shows "Robotics"; the tab lists this machine's addresses
+      (Tailscale first when present).
+  [ ] Create pairing code -> a code and a copyable command appear (15 min).
+  On the Jetson (JetPack 5 or 6; Python 3 is preinstalled):
+  [ ] Paste the command. Expect "Paired with http://<host>:1717 as '<name>'".
+  [ ] python3 cudaweb_robot_agent.py telemetry  -> JSON with model, l4t,
+      jetpack, and "source": "tegrastats" with CPU/GPU/RAM/temps/power.
+  [ ] python3 cudaweb_robot_agent.py install-service; then
+      journalctl --user -u cudaweb-robot -f  shows "connected to ...".
+  [ ] Host: the device card shows online, JetPack/L4T, live CPU/GPU/RAM/temp,
+      power in W and the nvpmodel mode. Report any value that looks wrong
+      (GB10/Orin unified memory especially).
+  [ ] Ping -> "done", pong from the robot's hostname within ~3 s.
+  [ ] Load a model in cudawebDC, then Run a test prompt -> "done" with the
+      answer and elapsed time.
+  [ ] On the robot:  curl http://127.0.0.1:8765/v1/models  lists the model.
+  [ ] Send a message; on the robot  curl "http://127.0.0.1:8765/commands?wait=25"
+      returns it; answer with
+        curl -X POST http://127.0.0.1:8765/commands/<id>/result -d '{"ok":true,"result":{"done":1}}'
+      and the host shows it as done.
+  [ ] Reboot the robot: it comes back online by itself (needs
+      sudo loginctl enable-linger $USER on a headless robot).
+  [ ] Unpair on the host: the robot's journal says it is no longer paired.
+  [ ] Optional ROS 2: download the bridge from the host, run it, then
+        ros2 topic pub --once /cudaweb/prompt std_msgs/String "{data: 'hi'}"
+        ros2 topic echo /cudaweb/response
+  [ ] Over Tailscale: robot and host on different networks, pair with the
+      host's 100.x address.

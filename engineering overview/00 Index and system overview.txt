@@ -1,7 +1,7 @@
 CUDAWEB ENGINEERING OVERVIEW
 00 - INDEX AND SYSTEM OVERVIEW
 ============================================================================
-Version described: cudaweb 2.1.0 (September 2026)
+Version described: cudaweb 2.2.0 (September 2026)
 Source of truth:   Desktop\cudaweb\cudawebalpha\client     (desktop app)
                    Desktop\cudaweb\cudawebalpha\cudawebDC  (distributed engine)
                    Desktop\cudaweb\cudawebalpha\linkdout-backend
@@ -33,6 +33,7 @@ DOCUMENTS
   14  Linux and DGX Spark                  everything specific to Linux
   15  Diagnostics and logs                 where to look when something fails
   16  Known limitations and risks          the honest list
+  17  Robotics (Jetson and Orin)          edge devices in robots, agent, ROS 2
 
 
 WHAT CUDAWEB IS
@@ -51,6 +52,8 @@ already owns into one private AI workshop:
     overlay, not only the local network
   - act as an engine for NVIDIA PAIR, so every PAIR device can use what
     cudaweb serves
+  - connect NVIDIA Jetson / Orin robots: telemetry, commands, and the
+    host's models on the robot (see 17)
 
 
 THE PIECES, AND HOW THEY TALK
