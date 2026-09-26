@@ -14,9 +14,10 @@ Windows side, not the other way round. The Windows build is the reference.
   - One source tree serves every platform. Do not fork or "port" the code.
     Fix Linux problems in the shared source, guarded by platform checks, and
     keep Windows behaviour byte-for-byte identical.
-  - The project is not under git on Windows. Before editing, run
-    `git init && git add -A && git commit -m baseline` in your copy so every
-    change can be diffed and handed back.
+  - The project is in git (branch main). Commit every change on Linux with a
+    message saying what it fixes and why; hand changes back as a bundle
+    (section 9). `git show HEAD` on the 2.1.0 commit lists what changed from
+    2.0.0 and why - read it first.
   - Ask the user before: sudo commands that change the system beyond
     installing listed packages, firewall changes, installing drivers, and
     anything that sends data off the machine.
@@ -28,11 +29,28 @@ Windows side, not the other way round. The Windows build is the reference.
 
 1. GET THE SOURCE
 -----------------
-The user copies "linux update.tar.gz" (or "linux update.zip") from the
-Windows machine's Desktop\cudaweb folder - USB, scp over Tailscale, or a
-share. Unpack it to ~/cudaweb-linux-update:
+PREFERRED - GIT. The Windows machine has the repository; there is no hosted
+remote yet, so it travels as a git bundle (one file that git clones from).
+The user copies cudaweb.bundle from Desktop\cudaweb (or from inside the
+"linux update" package) to this machine - USB, scp over Tailscale, a share:
+  cd ~ && git clone cudaweb.bundle cudaweb
+  cd ~/cudaweb && git log --oneline        # expect the 2.1.0 commit on top
+Layout of the clone (the build script expects these relative positions):
+  cudawebalpha/client, cudawebalpha/cudawebDC, cudawebalpha/linkdout-backend,
+  cudawebalphaL, engineering overview/, and the .txt guides.
+Scripts are committed executable with LF endings. .env is not in git; the
+build creates it from .env.example (public values only).
+Later updates from Windows arrive as a new cudaweb.bundle:
+  cd ~/cudaweb && git pull /path/to/new/cudaweb.bundle main
+Wherever this guide says source/..., in a clone drop the "source/" prefix
+(e.g. ~/cudaweb/cudawebalphaL).
+
+FALLBACK - ARCHIVE (no git on this machine). "linux update.tar.gz" (or .zip)
+from the same folder. Unpack to ~/cudaweb-linux-update:
   cd ~ && tar xzf "linux update.tar.gz" && mv "linux update" cudaweb-linux-update
   (zip: unzip "linux update.zip" && mv "linux update" cudaweb-linux-update)
+  then:  cd ~/cudaweb-linux-update && git clone cudaweb.bundle repo
+  gives you the git version from inside the archive too.
 Inside:
   README - START HERE.txt
   transferwl.txt                         this file
@@ -63,7 +81,8 @@ Python must be >= 3.12 (DGX OS 7 / Ubuntu 24.04 ship 3.12).
 
 3. BUILD AND INSTALL
 --------------------
-  cd ~/cudaweb-linux-update/source/cudawebalphaL
+  cd ~/cudaweb/cudawebalphaL        # git clone
+  # (archive: cd ~/cudaweb-linux-update/source/cudawebalphaL)
   ./scripts/build-deb.sh
 It runs `pnpm install` then `node scripts/build-electron.js --platform=linux
 --arch=<this machine>` and copies the .deb and .AppImage into
@@ -167,6 +186,10 @@ Write ~/cudaweb-linux-report.txt with:
   - build result, package size, app.asar size
   - each check in sections 4 and 5: pass/fail with the command output
   - the node's advertised dataAddress and reported VRAM
-  - every source change as `git diff` against the baseline commit, with the
-    reason for each
-Hand the report and diff to the user for the Windows side.
+  - every source change, committed on main with its reason in the message
+Hand changes back to Windows as a bundle of only the new commits:
+  cd ~/cudaweb && git bundle create ~/cudaweb-linux-changes.bundle <windows-head>..main
+  (<windows-head> is the commit you cloned; `git log --oneline` shows it.)
+On Windows they are applied with:
+  git pull <path>\cudaweb-linux-changes.bundle main
+Give the user the report and that bundle.
