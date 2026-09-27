@@ -1,11 +1,10 @@
-CUDAWEB 2.1.0 - 2.3.0 - EVALUATION INSTRUCTIONS
+CUDAWEB 2.1.0 - 2.4.0 - EVALUATION INSTRUCTIONS
 =======================================
-Build: cudawebinstall.exe 2.3.0 (Windows x64), 2026-09-26 - adds Omniverse
-       (section 10) on top of Robotics (section 9). 221,148,192 bytes, SHA-256
-       3df26d681c98e4e5778e86a91b0a6d652ce5d69cd87d43020188cf8c1c57e59f
-       Installed on the build machine (clean uninstall of 2.2.0 first).
-       2.2.0 is kept as cudawebinstall.exe.prev (SHA-256
-       a35395d9bb1be56f084f397f3b124db084fdfde3c9dbeee2f345b424c2f95af0).
+Build: cudawebinstall.exe 2.4.0 (Windows x64), 2026-09-26 - adds Omniverse
+       shared computation (section 11). 221,184,678 bytes, SHA-256
+       a3985b19a91b532dd3c5c234166f026199942d694fab174ad99d9adc431cb87a
+       2.3.0 is kept as cudawebinstall.exe.prev (SHA-256
+       3df26d681c98e4e5778e86a91b0a6d652ce5d69cd87d43020188cf8c1c57e59f).
        Sections 1-8 apply to every version since 2.1.0.
 Linux: no package yet. Build it ON the Linux machine (see section 6).
 
