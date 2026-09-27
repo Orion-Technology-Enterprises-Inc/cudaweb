@@ -363,6 +363,19 @@ app.whenReady().then(async () => {
       .startPairEngine()
       .catch((err) => console.warn("[Main] PAIR engine unavailable:", err.message));
 
+    // Omniverse batch worker: this machine's share of the cluster's jobs.
+    // It checks its own conditions every cycle - the owner's consent switch
+    // (off by default), node credentials, Isaac Sim, no active stream - so
+    // starting it here costs nothing on a machine that takes no jobs.
+    try {
+      const { createWorker } = require("../lib/omniverse/worker");
+      const worker = createWorker({ userDataDir: app.getPath("userData") });
+      worker.start();
+      globalThis.__cudawebOmniverseWorker = worker;
+    } catch (err) {
+      console.warn("[Main] Omniverse worker unavailable:", err.message);
+    }
+
     // 确保 Python 运行时环境就绪（首次运行时会触发 bootstrap）
     // Run in background (non-blocking) to avoid delaying window display
     console.log("[Main] Ensuring Python runtime is ready (background)...");
@@ -697,6 +710,12 @@ app.on("before-quit", async () => {
   // An Omniverse app streaming from this machine holds the GPU and ports
   // 49100/47998; it was started by cudaweb, so it ends with cudaweb.
   // (lib/omniverse/sessions.js registers stopAll on this global.)
+  try {
+    globalThis.__cudawebOmniverseWorker?.stop?.();
+  } catch (error) {
+    console.error("[Main] Failed to stop the Omniverse worker:", error);
+  }
+
   try {
     globalThis.__cudawebOmniverse?.stopAll?.();
   } catch (error) {

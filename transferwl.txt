@@ -3,7 +3,7 @@ TRANSFERWL - GUIDANCE FOR CLAUDE CODE ON THE LINUX MACHINE
 Audience: Claude Code (Opus 5.5) running on a Linux machine - Ubuntu x86_64 or
 an NVIDIA DGX Spark (arm64, DGX OS 7). Paste or point Claude at this file.
 
-Your job: build and install cudaweb 2.3.0 on THIS Linux machine, make it
+Your job: build and install cudaweb 2.4.0 on THIS Linux machine, make it
 connect to the Windows cudaweb machines in the same organization, test the
 new Robotics feature (NVIDIA Jetson / Orin robots, section 8) and the
 Omniverse tab (section 9), prove it all works, and report back precisely. You are adapting the Linux side to the
@@ -36,7 +36,7 @@ remote yet, so it travels as a git bundle (one file that git clones from).
 The user copies cudaweb.bundle from Desktop\cudaweb (or from inside the
 "linux update" package) to this machine - USB, scp over Tailscale, a share:
   cd ~ && git clone cudaweb.bundle cudaweb
-  cd ~/cudaweb && git log --oneline        # expect the Omniverse (2.3.0) commit near the top
+  cd ~/cudaweb && git log --oneline        # expect the Omniverse shared computation (2.4.0) commit near the top
 Layout of the clone (the build script expects these relative positions):
   cudawebalpha/client, cudawebalpha/cudawebDC, cudawebalpha/linkdout-backend,
   cudawebalphaL, engineering overview/, and the .txt guides.
@@ -99,7 +99,7 @@ produced a 3.2 GB app.asar with every check green):
   ls ../cudawebalpha/client/electron/generated/client/ | grep -i query_engine
      -> must include a linux engine for this arch (arm64 on Spark)
 
-  sudo apt install ./dist/cudaweb-2.3.0-<arch>.deb
+  sudo apt install ./dist/cudaweb-2.4.0-<arch>.deb
   ls -la /opt/cudaweb/chrome-sandbox    # must be -rwsr-xr-x root root
   cudaweb &                             # from a desktop session
 
@@ -231,8 +231,8 @@ Known facts to rely on:
     ~/.config/cudaweb-robot/config.json on the robot.
 
 
-9. OMNIVERSE (2.3.0)
---------------------
+9. OMNIVERSE (2.3.0 STREAMING, 2.4.0 SHARED COMPUTATION)
+--------------------------------------------------------
 New in 2.3.0: an Omniverse tab (Tools list, under Robotics). It finds
 Omniverse apps on this machine (Isaac Sim, Kit apps), starts them headless
 with WebRTC streaming on TCP 49100 / UDP 47998, tells the app which address
@@ -265,6 +265,28 @@ What to test here:
   e. Cluster view: with this machine and the Windows machine in one
      cudawebDC cluster, each tab lists the other's Omniverse apps/streams.
 
+  f. SHARED COMPUTATION (2.4.0) - this Linux machine as a WORKER for jobs
+     created on the Windows admin machine. This is the most valuable test
+     here, and the role a DGX Spark suits (it runs Isaac Sim headless even
+     though it cannot livestream). Code: cudawebDC/.../coordinator/jobs.py,
+     client/lib/omniverse/worker.js.
+       - Join the Windows admin's cluster (section 5) and be approved.
+       - Omniverse tab > "This machine takes jobs" > On > Allow. ASK the user
+         first: it lets their org admin run Python in Isaac Sim here.
+       - Chips should read "joined a cluster" and the Isaac Sim version
+         (Linux uses <isaac>/python.sh).
+       - On Windows, queue a small job (2-4 shards; a script that writes a few
+         files under --output is enough before trying Replicator).
+       - Here: the card shows the running shard and its log; output lands in
+         ~/.config/cudaweb/omniverse/jobs/<job>/shard-<i>. Windows shows the
+         shard done with file count and size.
+       - Cancel from Windows while a shard runs: it must stop here within
+         ~30 s (Linux kills the process group) - check with `pgrep -f script.py`.
+       - Coordinator tests on Linux:
+           cd ~/cudaweb/cudawebalpha/cudawebDC/tests
+           PYTHONPATH=../src python3 -m pytest -q test_jobs.py test_coordinator.py
+         (pytest from the venv, see section 6)
+
 Do not install Isaac Sim or accept its licence on the user's behalf - it is a
 large download and a licence decision; ask.
 
@@ -289,7 +311,8 @@ Write ~/cudaweb-linux-report.txt with:
   - the node's advertised dataAddress and reported VRAM
   - Robotics: each step of section 8 with pass/fail and output, the raw
     tegrastats line from any Jetson, and screenshots or text of the device card
-  - Omniverse: each step of section 9, with the app output if a stream failed
+  - Omniverse: each step of section 9, with the app output if a stream failed,
+    and for 9f the job's shard table from Windows and this machine's worker log
   - every source change, committed on main with its reason in the message
 Hand changes back to Windows as a bundle of only the new commits:
   cd ~/cudaweb && git bundle create ~/cudaweb-linux-changes.bundle <windows-head>..main

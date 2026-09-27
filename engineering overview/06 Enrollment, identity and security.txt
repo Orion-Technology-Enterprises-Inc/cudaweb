@@ -48,6 +48,18 @@ WHAT IS PROTECTED, AND BY WHAT
   - The PAIR engine adapter (31334) and all Python services bind loopback.
 
 
+OMNIVERSE BATCH JOBS (2.4.0) - RUNNING CODE ON OTHER MACHINES
+------------------------------------------------------------
+The one feature that runs someone else's code on a machine. Guarded by
+existing credentials plus explicit consent (details: 18):
+  - only the admin token creates jobs; only approved node tokens claim;
+  - a machine claims nothing unless its owner switched job acceptance on
+    (off by default, with a plain warning of what it allows);
+  - nodes pull from the coordinator they joined; nothing is pushed.
+Scripts travel over the same plain-HTTP control plane as tokens: use
+Tailscale across any network you do not fully trust.
+
+
 WHAT IS NOT PROTECTED
 ---------------------
   - Many API routes on 1717 do not check the caller; they rely on network

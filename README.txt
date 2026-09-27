@@ -2,7 +2,7 @@ CUDAWEB
 =======
 Distributed CUDA inference and fine-tuning desktop app (Windows, Linux,
 DGX Spark), with NVIDIA PAIR engine support and NVIDIA Jetson / Orin
-robot connectivity (Robotics tab) and Omniverse streaming (Omniverse tab). Orion Technology Enterprises.
+robot connectivity (Robotics tab) and Omniverse streaming plus sharded batch jobs (Omniverse tab). Orion Technology Enterprises.
 
   cudawebalpha/client            application (Next.js + Electron) - all platforms
   cudawebalpha/cudawebDC         distributed inference engine (Python)

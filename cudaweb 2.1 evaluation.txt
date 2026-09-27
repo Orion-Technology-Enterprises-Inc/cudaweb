@@ -205,3 +205,25 @@ NOT yet verified - this is what the evaluation is for:
       Omniverse apps and any active stream with its address.
   [ ] DGX Spark: the tab shows the arm64 note; report whether a stream starts
       (NVIDIA lists livestream as unsupported there).
+
+
+11. OMNIVERSE SHARED COMPUTATION (2.4.0)
+----------------------------------------
+  Needs: the org admin's machine (coordinator) and at least one other
+  approved machine with Isaac Sim (standalone, with python.bat / python.sh).
+  [ ] On each worker machine: Omniverse tab > "This machine takes jobs" >
+      On > the warning appears > Allow. Chips show "joined a cluster" and
+      the Isaac Sim version.
+  [ ] On the admin machine: the Shared computation panel lists those machines
+      (online / offline).
+  [ ] Insert example, adapt it to your Isaac Sim version, set Shards = number
+      of workers x 2, Queue job.
+  [ ] Each worker's card shows "Running: <job> - shard i of N" with its log;
+      the admin's job row shows progress and which machine has each shard.
+  [ ] When done: each shard shows files and size; the files are on that
+      worker under userData\omniverse\jobs\<job>\shard-<i>.
+  [ ] Cancel a running job: workers stop within ~30 s; shards show cancelled.
+  [ ] Switch a worker Off mid-job: it finishes its current shard and takes no
+      more. Close cudaweb on a worker mid-shard: the shard is requeued after
+      3 minutes and another machine takes it.
+  [ ] Start a stream on a worker: it takes no new shards while streaming.

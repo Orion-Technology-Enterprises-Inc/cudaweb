@@ -1,7 +1,7 @@
 CUDAWEB ENGINEERING OVERVIEW
 00 - INDEX AND SYSTEM OVERVIEW
 ============================================================================
-Version described: cudaweb 2.3.0 (September 2026)
+Version described: cudaweb 2.4.0 (September 2026)
 Source of truth:   Desktop\cudaweb\cudawebalpha\client     (desktop app)
                    Desktop\cudaweb\cudawebalpha\cudawebDC  (distributed engine)
                    Desktop\cudaweb\cudawebalpha\linkdout-backend
@@ -34,7 +34,7 @@ DOCUMENTS
   15  Diagnostics and logs                 where to look when something fails
   16  Known limitations and risks          the honest list
   17  Robotics (Jetson and Orin)          edge devices in robots, agent, ROS 2
-  18  Omniverse                          stream Isaac Sim / Kit apps to any device
+  18  Omniverse                          streaming, and sharded batch jobs across machines
 
 
 WHAT CUDAWEB IS
@@ -56,7 +56,8 @@ already owns into one private AI workshop:
   - connect NVIDIA Jetson / Orin robots: telemetry, commands, and the
     host's models on the robot (see 17)
   - run Omniverse apps (Isaac Sim, Kit apps) on the GPU machine and stream
-    them to any device over the network or Tailscale (see 18)
+    them to any device over the network or Tailscale, and spread Isaac Sim
+    batch jobs (e.g. synthetic data) across consenting machines (see 18)
 
 
 THE PIECES, AND HOW THEY TALK

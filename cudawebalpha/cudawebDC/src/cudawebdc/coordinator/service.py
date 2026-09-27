@@ -49,6 +49,7 @@ from urllib.parse import urlparse
 from ..constants import DEFAULT_COORDINATOR_PORT, HEARTBEAT_INTERVAL_S, PROTOCOL_VERSION
 from ..data_structures import NodeState, Span
 from .placement import PlacementError, plan_placement, routing_chain
+from .jobs import JobBoard
 from .registry import AuthError, EnrollmentError, Registry
 
 logger = logging.getLogger("cudawebdc.coordinator")
@@ -65,6 +66,9 @@ class CoordinatorState:
         self.registry = registry
         self.gateway_url = gateway_url
         self.started_at = time.time()
+        # Sharded batch jobs (Omniverse shared computation), persisted beside
+        # the membership file. See coordinator/jobs.py for the trust model.
+        self.jobs = JobBoard(registry.data_dir)
         self._lock = threading.RLock()
 
     @property
@@ -210,6 +214,9 @@ class _Handler(BaseHTTPRequestHandler):
             ("POST", "/v1/models/load"): self._load_model,
             ("POST", "/v1/models/place"): self._place_model,
             ("POST", "/v1/models/unload"): self._unload_model,
+            ("POST", "/v1/jobs"): self._create_job,
+            ("GET", "/v1/jobs"): self._list_jobs,
+            ("POST", "/v1/jobs/claim"): self._claim_job,
         }
         if (method, path) in routes:
             return routes[(method, path)]
@@ -222,7 +229,68 @@ class _Handler(BaseHTTPRequestHandler):
                 return lambda: self._set_node_state(node_id, action)
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "nodes" and method == "DELETE":
             return lambda: self._forget_node(parts[2])
+
+        # /v1/jobs/<id>, /v1/jobs/<id>/cancel, /v1/jobs/<id>/shards/<n>
+        if len(parts) >= 3 and parts[0] == "v1" and parts[1] == "jobs":
+            job_id = parts[2]
+            if len(parts) == 3 and method == "GET":
+                return lambda: self._get_job(job_id)
+            if len(parts) == 4 and parts[3] == "cancel" and method == "POST":
+                return lambda: self._cancel_job(job_id)
+            if len(parts) == 5 and parts[3] == "shards" and method == "POST" and parts[4].isdigit():
+                return lambda: self._report_shard(job_id, int(parts[4]))
         return None
+
+    # --- jobs (see coordinator/jobs.py) -------------------------------------
+    #
+    # Admin token to create, list, read and cancel. Node token - from an
+    # APPROVED node - to claim and report. A node only ever asks when its
+    # owner has switched job acceptance on in that machine's app.
+
+    def _create_job(self) -> None:
+        if not self._require_admin():
+            return
+        self._send(200, {"job": self.state.jobs.create(self._read_json())})
+
+    def _list_jobs(self) -> None:
+        if not self._require_admin():
+            return
+        self._send(200, {"jobs": self.state.jobs.list()})
+
+    def _get_job(self, job_id: str) -> None:
+        if not self._require_admin():
+            return
+        try:
+            self._send(200, {"job": self.state.jobs.get(job_id)})
+        except KeyError:
+            self._send(404, {"error": f"unknown job {job_id}"})
+
+    def _cancel_job(self, job_id: str) -> None:
+        if not self._require_admin():
+            return
+        try:
+            self._send(200, {"job": self.state.jobs.cancel(job_id)})
+        except KeyError:
+            self._send(404, {"error": f"unknown job {job_id}"})
+
+    def _approved_node(self):
+        node = self.state.registry.authenticate_node(self._bearer())
+        if node.state in (NodeState.PENDING, NodeState.PAUSED, NodeState.REVOKED):
+            raise AuthError(f"this node is {node.state.value}; only approved nodes run jobs")
+        return node
+
+    def _claim_job(self) -> None:
+        node = self._approved_node()
+        self._read_json()
+        work = self.state.jobs.claim(node.node_id, node.hostname)
+        self._send(200, {"work": work})
+
+    def _report_shard(self, job_id: str, index: int) -> None:
+        node = self._approved_node()
+        try:
+            self._send(200, self.state.jobs.report(node.node_id, job_id, index, self._read_json()))
+        except KeyError:
+            self._send(404, {"error": f"unknown job or shard {job_id}/{index}"})
 
     # --- handlers -----------------------------------------------------------
 

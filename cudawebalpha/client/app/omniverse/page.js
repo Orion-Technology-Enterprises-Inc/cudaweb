@@ -25,6 +25,8 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import { toast } from 'sonner';
 
+import { JobsPanel, WorkerCard } from '@/components/omniverse/SharedCompute';
+
 const POLL_MS = 3000;
 
 function copy(text) {
@@ -372,14 +374,10 @@ export default function OmniversePage() {
               <CommandLine text={firewall} />
             </Paper>
 
-            <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
-              <Typography variant="h6" fontWeight={600} gutterBottom>Shared computation - next</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Omniverse renders a scene on one machine; it does not split one viewport across computers. What does share
-                well is batch work - synthetic data generation and simulation runs - spread across every GPU in the cluster.
-                That is the next step for this tab.
-              </Typography>
-            </Paper>
+            <WorkerCard />
+          </Grid>
+          <Grid item xs={12}>
+            <JobsPanel />
           </Grid>
         </Grid>
       )}

@@ -1,7 +1,7 @@
 CUDAWEB ENGINEERING OVERVIEW
 18 - OMNIVERSE
 ============================================================================
-Added in 2.3.0 (phase 1). Sidebar tab: Omniverse (/omniverse), in the Tools
+Phase 1 (streaming) in 2.3.0; phase 2 (shared computation) in 2.4.0. Sidebar tab: Omniverse (/omniverse), in the Tools
 list directly under Robotics.
 
 WHAT IT DOES
@@ -88,13 +88,56 @@ NOT verified: a real Isaac Sim or Kit app, a real viewer connecting,
 firewall prompts, Linux, the cluster view with other machines.
 
 
-PHASE 2 - SHARED COMPUTATION (next)
------------------------------------
+PHASE 2 - SHARED COMPUTATION (2.4.0)
+------------------------------------
 Omniverse renders a viewport on one GPU; it does not split one scene across
-machines. What shares well is batch work: Replicator synthetic data
-generation and headless Isaac Sim / Isaac Lab runs, sharded across nodes
-(node i of N renders its slice), results collected. That needs:
-  - a job definition (app, script, shard count, output folder)
-  - remote launch with authorization (org admin mints, target consents)
-  - result collection over the peer data plane (1717)
-DGX Spark fits this well: it runs Isaac Sim headless even without livestream.
+machines. Batch work does split, so a JOB is one Isaac Sim Python script run
+as N shards, each shard on a consenting machine in the cluster:
+
+  <isaac>/python.(bat|sh) script.py --shard i --num-shards N --output DIR [args]
+  env: CUDAWEB_JOB_ID, CUDAWEB_SHARD_INDEX, CUDAWEB_SHARD_COUNT, CUDAWEB_OUTPUT_DIR
+
+Trust model (the design, not an afterthought - it runs other people's code):
+  - CREATE / LIST / CANCEL: the coordinator's ADMIN token. Only the org admin's
+    machine holds one for the coordinator the other machines joined.
+  - CLAIM / REPORT: a NODE token from an APPROVED node (pending, paused and
+    revoked nodes are refused), and only the node holding a shard may report
+    on it.
+  - CONSENT: a machine claims only when its owner switched "This machine takes
+    jobs" on (userData/omniverse/worker.json) - OFF by default, with a warning
+    that it lets the org admin run Python in Isaac Sim on that machine.
+  - PULL, NOT PUSH: nodes ask their own coordinator for work; nothing can be
+    sent to a machine. Works behind NAT.
+
+Pieces
+  cudawebDC/src/cudawebdc/coordinator/jobs.py   JobBoard: jobs.json beside the
+      membership file; leases (180 s without a report -> requeued, 3 attempts
+      -> failed); cancel stops pending shards and tells running ones on their
+      next report; a shard stopped by cancel is recorded as cancelled.
+  coordinator/service.py routes:
+      POST /v1/jobs, GET /v1/jobs, GET /v1/jobs/<id>, POST /v1/jobs/<id>/cancel  (admin)
+      POST /v1/jobs/claim, POST /v1/jobs/<id>/shards/<n>                         (node)
+  client/lib/omniverse/worker.js   runs in Electron main; every 20 s checks
+      consent, node credentials (userData/cudawebdc-node.json), Isaac Sim with
+      python launcher, no active stream, no running shard; claims one shard,
+      reports every 30 s (output size and file count), kills the process tree
+      on cancel or when cudaweb quits.
+  client/lib/omniverse/jobs-client.js   this machine's coordinator + admin token
+  client/app/api/omniverse/{worker,jobs,jobs/[jobId]}   (this machine only)
+  client/components/omniverse/SharedCompute.js   consent card + jobs panel
+      (with a Replicator example script marked as a starting point)
+
+Results stay on the machine that produced them, under
+userData/omniverse/jobs/<job>/shard-<i>; the job view shows each shard's
+machine, file count, size and path. Collecting results onto one machine is
+the next step - it needs an authenticated transfer on the peer port (1717).
+
+Verified 2026-09-26 (real coordinator, real worker, stand-in Isaac Sim whose
+python.bat runs system Python):
+  9 coordinator job tests (auth, validation, sharing, cancel, targeting,
+  lease expiry, persistence) + the 21 existing coordinator tests pass;
+  consent OFF -> no claim; 3-shard job -> 12 files, sizes reported; admin
+  cancel -> running shard killed within one report interval, recorded
+  cancelled; job created through the app's own route and completed; the
+  panels render. NOT verified: real Isaac Sim / Replicator, several physical
+  machines, Linux, the worker inside the packaged app.

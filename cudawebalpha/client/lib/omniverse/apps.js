@@ -90,6 +90,16 @@ function isaacStreamingScript(root) {
   return null;
 }
 
+/**
+ * Isaac Sim's own Python launcher (python.bat / python.sh). Batch jobs run
+ * through it so a script can `from isaacsim import SimulationApp` and use
+ * Replicator without any setup on the node.
+ */
+function isaacPythonLauncher(root) {
+  const file = path.join(root, isWin ? 'python.bat' : 'python.sh');
+  return fs.existsSync(file) ? file : null;
+}
+
 function detectIsaacSim() {
   const found = [];
   for (const root of isaacSimCandidates()) {
@@ -102,6 +112,7 @@ function detectIsaacSim() {
       version: readVersion(root),
       root,
       launcher: script,
+      pythonLauncher: isaacPythonLauncher(root),
       appendStreamArgs: true,
       source: 'detected'
     });
