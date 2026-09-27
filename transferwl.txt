@@ -3,10 +3,10 @@ TRANSFERWL - GUIDANCE FOR CLAUDE CODE ON THE LINUX MACHINE
 Audience: Claude Code (Opus 5.5) running on a Linux machine - Ubuntu x86_64 or
 an NVIDIA DGX Spark (arm64, DGX OS 7). Paste or point Claude at this file.
 
-Your job: build and install cudaweb 2.2.0 on THIS Linux machine, make it
+Your job: build and install cudaweb 2.3.0 on THIS Linux machine, make it
 connect to the Windows cudaweb machines in the same organization, test the
-new Robotics feature (NVIDIA Jetson / Orin robots, section 8), prove it all
-works, and report back precisely. You are adapting the Linux side to the
+new Robotics feature (NVIDIA Jetson / Orin robots, section 8) and the
+Omniverse tab (section 9), prove it all works, and report back precisely. You are adapting the Linux side to the
 Windows side, not the other way round. The Windows build is the reference.
 
 
@@ -17,14 +17,15 @@ Windows side, not the other way round. The Windows build is the reference.
     keep Windows behaviour byte-for-byte identical.
   - The project is in git (branch main). Commit every change on Linux with a
     message saying what it fixes and why; hand changes back as a bundle
-    (section 10). `git log` shows the history; the "cudaweb 2.1.0" and
-    "Robotics tab" commits explain what changed and why - read them first.
+    (section 11). `git log` shows the history; the "cudaweb 2.1.0",
+    "Robotics tab" and "Omniverse tab" commits explain what changed and why -
+    read them first.
   - Ask the user before: sudo commands that change the system beyond
     installing listed packages, firewall changes, installing drivers, and
     anything that sends data off the machine.
   - Report outcomes faithfully. Unverified is not "done".
   - Read "engineering overview" (shipped next to this file) sections 05, 07,
-    13, 14 and 17 before changing anything. They explain every port, path and
+    13, 14, 17 and 18 before changing anything. They explain every port, path and
     trap below.
 
 
@@ -35,7 +36,7 @@ remote yet, so it travels as a git bundle (one file that git clones from).
 The user copies cudaweb.bundle from Desktop\cudaweb (or from inside the
 "linux update" package) to this machine - USB, scp over Tailscale, a share:
   cd ~ && git clone cudaweb.bundle cudaweb
-  cd ~/cudaweb && git log --oneline        # expect the Robotics (2.2.0) commit on top
+  cd ~/cudaweb && git log --oneline        # expect the Omniverse (2.3.0) commit near the top
 Layout of the clone (the build script expects these relative positions):
   cudawebalpha/client, cudawebalpha/cudawebDC, cudawebalpha/linkdout-backend,
   cudawebalphaL, engineering overview/, and the .txt guides.
@@ -98,7 +99,7 @@ produced a 3.2 GB app.asar with every check green):
   ls ../cudawebalpha/client/electron/generated/client/ | grep -i query_engine
      -> must include a linux engine for this arch (arm64 on Spark)
 
-  sudo apt install ./dist/cudaweb-2.2.0-<arch>.deb
+  sudo apt install ./dist/cudaweb-2.3.0-<arch>.deb
   ls -la /opt/cudaweb/chrome-sandbox    # must be -rwsr-xr-x root root
   cudaweb &                             # from a desktop session
 
@@ -230,8 +231,46 @@ Known facts to rely on:
     ~/.config/cudaweb-robot/config.json on the robot.
 
 
-9. DO NOT
----------
+9. OMNIVERSE (2.3.0)
+--------------------
+New in 2.3.0: an Omniverse tab (Tools list, under Robotics). It finds
+Omniverse apps on this machine (Isaac Sim, Kit apps), starts them headless
+with WebRTC streaming on TCP 49100 / UDP 47998, tells the app which address
+viewers use (Tailscale preferred), and shows every cluster machine's apps and
+streams. Full reference: engineering overview/18.
+
+Code:  client/lib/omniverse/apps.js, sessions.js; client/app/api/omniverse/*;
+       client/app/omniverse/page.js.
+
+What to test here:
+  a. The tab opens and says what it found. On Linux Isaac Sim is looked for in
+     ~/isaacsim, ~/isaac-sim, /isaac-sim, /opt/isaacsim and old Launcher
+     folders (~/.local/share/ov/pkg/isaac-sim-*). If the user has it
+     elsewhere, use "Add a Kit app" with the full path to
+     isaac-sim.streaming.sh - do not move their install.
+  b. DGX Spark (arm64): the tab shows a note that NVIDIA does not support
+     livestream on DGX Spark. If Isaac Sim is installed, try one stream anyway
+     and report exactly what the app output says - that tells us whether the
+     note should become a hard block.
+  c. x86_64 Linux with an RTX GPU and Isaac Sim: Stream with the Tailscale
+     address, then from the Windows machine run the Isaac Sim WebRTC
+     Streaming Client against that address. Before that, with ufw active:
+       for src in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10; do
+         sudo ufw allow from $src to any port 49100 proto tcp
+         sudo ufw allow from $src to any port 47998 proto udp
+       done
+     (ask the user first - it is a firewall change).
+  d. Stop, and quit cudaweb while streaming: the app must exit with it
+     (Linux kills the process group; check `pgrep -f kit` afterwards).
+  e. Cluster view: with this machine and the Windows machine in one
+     cudawebDC cluster, each tab lists the other's Omniverse apps/streams.
+
+Do not install Isaac Sim or accept its licence on the user's behalf - it is a
+large download and a licence decision; ask.
+
+
+10. DO NOT
+----------
   - Do not bind Python services to 0.0.0.0 to "fix" reachability; the design
     is loopback + the app's own 1717/31330 (engineering overview 05).
   - Do not reintroduce cloud file storage (S3).
@@ -241,7 +280,7 @@ Known facts to rely on:
   - Do not change Windows-only code paths.
 
 
-10. REPORT BACK
+11. REPORT BACK
 ---------------
 Write ~/cudaweb-linux-report.txt with:
   - uname -a, nvidia-smi, python3 -V, node -v
@@ -250,6 +289,7 @@ Write ~/cudaweb-linux-report.txt with:
   - the node's advertised dataAddress and reported VRAM
   - Robotics: each step of section 8 with pass/fail and output, the raw
     tegrastats line from any Jetson, and screenshots or text of the device card
+  - Omniverse: each step of section 9, with the app output if a stream failed
   - every source change, committed on main with its reason in the message
 Hand changes back to Windows as a bundle of only the new commits:
   cd ~/cudaweb && git bundle create ~/cudaweb-linux-changes.bundle <windows-head>..main

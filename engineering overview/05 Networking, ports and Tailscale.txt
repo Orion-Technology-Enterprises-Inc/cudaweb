@@ -17,6 +17,10 @@ PORTS
   8765   127.0.0.1 (ON THE ROBOT)  robot agent  robot software  see 17; robots call the
                                                              host on 1717 and open no port
 
+  Omniverse apps started from the Omniverse tab (the APP listens, not cudaweb):
+  49100  all interfaces  Kit app  (TCP)        viewers       WebRTC signaling
+  47998  all interfaces  Kit app  (UDP)        viewers       WebRTC media - see 18
+
   NVIDIA PAIR's own ports, for reference (do not collide with cudaweb):
   11434 / 1234 PAIR facades (loopback plaintext only), 11435 / 1235 real
   Ollama / LM Studio engines, 14321 PAIR pairing, 5353/udp mDNS.

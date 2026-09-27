@@ -1,0 +1,100 @@
+CUDAWEB ENGINEERING OVERVIEW
+18 - OMNIVERSE
+============================================================================
+Added in 2.3.0 (phase 1). Sidebar tab: Omniverse (/omniverse), in the Tools
+list directly under Robotics.
+
+WHAT IT DOES
+------------
+Lets a person use NVIDIA Omniverse apps (Isaac Sim, USD Composer and other
+Kit apps) on the GPU machine that has them, from any other device:
+  - finds Isaac Sim installs automatically; Kit apps are added by path
+  - starts an app headless with WebRTC streaming, handing it the address the
+    viewer should use (a Tailscale address works from any network)
+  - shows how to connect a viewer, and the firewall rules the stream needs
+  - shows every machine in the cudawebDC cluster: which Omniverse apps it has
+    and what it is streaming, so a person knows where to connect
+
+"Tunneling" is Tailscale: it gives the viewer an address that reaches the GPU
+machine from anywhere in the tailnet, WireGuard-encrypted, no router changes.
+
+
+THE OMNIVERSE LANDSCAPE IT IS BUILT ON (checked 2026-09-26)
+-----------------------------------------------------------
+  - The Omniverse Launcher and Nucleus Workstation were retired on
+    1 October 2025. Apps are standalone: Isaac Sim unpacked to a folder
+    (C:\isaacsim, ~/isaacsim), or Kit apps built from kit-app-template.
+  - Streaming is the omni.kit.livestream.app extension:
+      TCP 49100  signaling      (primaryStream/signalPort)
+      UDP 47998  media          (primaryStream/streamPort)
+      primaryStream/publicIp    the address handed to the viewer
+    Isaac Sim ships isaac-sim.streaming.bat / .sh (4.5+); 4.2 used
+    isaac-sim.headless.webrtc.*. Both are detected.
+  - Viewers: NVIDIA's "Isaac Sim WebRTC Streaming Client" (Windows, macOS,
+    Linux) for Isaac Sim; NVIDIA's web viewer sample for Kit apps.
+  - One viewer per stream. NVIDIA warns against exposing the ports to the
+    public internet - private network or Tailscale only.
+  - Isaac Sim 6.0.1 has Linux aarch64 builds, but livestream is NOT supported
+    on DGX Spark. The tab says so on arm64 Linux.
+  - Isaac Sim needs its EULA accepted on first run and a headless launch cannot
+    prompt. cudaweb sets OMNI_KIT_ACCEPT_EULA=YES ONLY when the person ticks
+    the acceptance box - never by default.
+
+
+PIECES
+------
+  lib/omniverse/apps.js       detection (search paths per OS, VERSION file),
+                              added apps (<userData>/omniverse/apps.json),
+                              streamArgs() - the livestream settings
+  lib/omniverse/sessions.js   one session per machine: spawn (cmd /c for .bat,
+                              own process group on Linux), log ring buffer,
+                              port check, stop = taskkill /T /F or kill(-pgid);
+                              held on globalThis.__cudawebOmniverse, stopped in
+                              electron/main.js before-quit
+  app/api/omniverse/...       routes below
+  app/omniverse/page.js       the tab
+
+  Test overrides: CUDAWEB_OMNIVERSE_SEARCH (extra install folders),
+  CUDAWEB_OMNIVERSE_DIR (where added apps are stored).
+
+
+API
+---
+  This machine only (loopback):
+    GET    /api/omniverse                   apps, session, addresses, GPUs
+    POST   /api/omniverse/apps              add a Kit app {name, launcher, args, appendStreamArgs}
+    DELETE /api/omniverse/apps?id=          forget it
+    POST   /api/omniverse/session           start {appId, publicIp (IPv4), acceptEula}
+    DELETE /api/omniverse/session           stop
+    GET    /api/omniverse/cluster           every node's /status, via the coordinator
+  Readable by peers (like the coordinator's node list):
+    GET    /api/omniverse/status            app names/versions and stream state -
+                                            no paths, commands or logs
+
+Starting an app on ANOTHER machine is deliberately not offered: that is
+remote process launch and needs an authorization model (org admin, consent on
+the target machine) first.
+
+
+VERIFIED (2026-09-26, Windows, next dev, stand-in Isaac Sim install)
+--------------------------------------------------------------------
+  detection (VERSION read), launch with the exact documented arguments
+  (signalPort, streamPort, publicIp = Tailscale address), "starting" ->
+  "streaming" once the signaling port answered, second stream refused (409),
+  invalid publicIp refused, relative/missing launcher refused, peer /status
+  carries no paths, cluster route reports a missing coordinator, Stop kills
+  the whole process tree (launcher cmd and app) and frees 49100, the tab UI.
+NOT verified: a real Isaac Sim or Kit app, a real viewer connecting,
+firewall prompts, Linux, the cluster view with other machines.
+
+
+PHASE 2 - SHARED COMPUTATION (next)
+-----------------------------------
+Omniverse renders a viewport on one GPU; it does not split one scene across
+machines. What shares well is batch work: Replicator synthetic data
+generation and headless Isaac Sim / Isaac Lab runs, sharded across nodes
+(node i of N renders its slice), results collected. That needs:
+  - a job definition (app, script, shard count, output folder)
+  - remote launch with authorization (org admin mints, target consents)
+  - result collection over the peer data plane (1717)
+DGX Spark fits this well: it runs Isaac Sim headless even without livestream.

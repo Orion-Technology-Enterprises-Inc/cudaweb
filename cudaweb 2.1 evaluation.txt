@@ -182,3 +182,25 @@ NOT yet verified - this is what the evaluation is for:
         ros2 topic echo /cudaweb/response
   [ ] Over Tailscale: robot and host on different networks, pair with the
       host's 100.x address.
+
+
+10. OMNIVERSE (2.3.0)
+---------------------
+  On a machine with an RTX GPU and Isaac Sim (or a Kit app):
+  [ ] Sidebar Tools list: ... cudawebDC, Robotics, Omniverse, LinkdOut ...
+  [ ] Omniverse tab lists Isaac Sim with its version (install in C:\isaacsim,
+      %USERPROFILE%\isaacsim, ~/isaacsim); otherwise "Add a Kit app" with the
+      launcher's full path works and the app appears.
+  [ ] Pick the Tailscale address, tick the licence box on a first run, press
+      Stream. The status goes "starting" -> "streaming - ready for a viewer"
+      (first launch can take several minutes: shader cache). Windows may ask
+      to allow the app through the firewall - Allow.
+  [ ] On ANOTHER device (same network or Tailscale): Isaac Sim WebRTC
+      Streaming Client -> enter the address shown -> the viewport appears and
+      responds.
+  [ ] Show app output shows Isaac Sim's log; Stop ends it and the stream.
+  [ ] Quit cudaweb while streaming: Isaac Sim closes with it.
+  [ ] With a cudawebDC cluster: "Across your cluster" lists each machine, its
+      Omniverse apps and any active stream with its address.
+  [ ] DGX Spark: the tab shows the arm64 note; report whether a stream starts
+      (NVIDIA lists livestream as unsupported there).

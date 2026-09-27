@@ -71,6 +71,12 @@ OPTIONAL - CONNECT A ROBOT (NVIDIA Jetson / Orin)
      then Run a test prompt (load a model first in cudawebDC).
   Software on the robot uses http://127.0.0.1:8765/v1 as an OpenAI endpoint.
 
+OPTIONAL - USE OMNIVERSE FROM ANOTHER DEVICE
+  1. On the GPU machine with Isaac Sim: Omniverse tab > pick the Tailscale
+     address > Stream.
+  2. On the other device: open NVIDIA's Isaac Sim WebRTC Streaming Client and
+     enter the address shown. One viewer at a time.
+
 OPTIONAL - NVIDIA PAIR
   If NVIDIA PAIR is installed on a machine: API Manager > NVIDIA PAIR >
   "Serve cudaweb through PAIR", then restart PAIR. Every PAIR device can now

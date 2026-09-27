@@ -694,6 +694,15 @@ app.on("before-quit", async () => {
     console.error("[Main] Failed to stop the PAIR engine:", error);
   }
 
+  // An Omniverse app streaming from this machine holds the GPU and ports
+  // 49100/47998; it was started by cudaweb, so it ends with cudaweb.
+  // (lib/omniverse/sessions.js registers stopAll on this global.)
+  try {
+    globalThis.__cudawebOmniverse?.stopAll?.();
+  } catch (error) {
+    console.error("[Main] Failed to stop the Omniverse stream:", error);
+  }
+
   try {
     require("./modules/swarm").stopSwarm();
   } catch (error) {

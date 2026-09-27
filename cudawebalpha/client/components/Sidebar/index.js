@@ -29,6 +29,7 @@ import DashboardIcon from '@mui/icons-material/Dashboard';
 import GroupsIcon from '@mui/icons-material/Groups';
 import HubIcon from '@mui/icons-material/Hub';
 import PrecisionManufacturingIcon from '@mui/icons-material/PrecisionManufacturing';
+import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import VpnKeyIcon from '@mui/icons-material/VpnKey';
 import ForumIcon from "@mui/icons-material/Forum";
 import ExpandLess from '@mui/icons-material/ExpandLess';
@@ -127,6 +128,15 @@ const NAV_ITEMS = {
       label: "Robotics",
       getPath: () => "/robotics",
       isActive: (pathname) => pathname.startsWith("/robotics"),
+      comingSoon: false,
+    },
+    {
+      // Omniverse apps on this machine and across the cluster: stream them to
+      // another device (over Tailscale when it is elsewhere).
+      icon: ViewInArIcon,
+      label: "Omniverse",
+      getPath: () => "/omniverse",
+      isActive: (pathname) => pathname.startsWith("/omniverse"),
       comingSoon: false,
     },
     {
