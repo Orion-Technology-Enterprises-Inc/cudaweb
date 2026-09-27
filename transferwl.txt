@@ -39,7 +39,8 @@ and check it arrived intact:
   cd ~/transferwl
   sha256sum -c SHA256SUMS.txt         # every line must say OK
   cat VERSION.txt                     # version, commit, date
-  git bundle verify cudaweb.bundle
+  git bundle list-heads cudaweb.bundle  # shows HEAD and refs/heads/main
+                                      # (verify needs a repository; clone checks it too)
 
 Inside ~/transferwl:
   README - START HERE.txt       orientation

@@ -36,7 +36,7 @@ step-by-step for the Linux side.
   On Linux (first time)
     3. unzip transferwl.zip && cd transferwl
        sha256sum -c SHA256SUMS.txt          # nothing corrupted in transit
-       git bundle verify cudaweb.bundle
+       git bundle list-heads cudaweb.bundle     # verify needs a repo; this does not
        git clone cudaweb.bundle ~/cudaweb
     4. Follow transferwl.txt: build, install, the checks in sections 4-9.
 

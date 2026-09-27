@@ -14,7 +14,7 @@ Before anything else, read in this order:
 
 Then:
   - Verify the transfer:  sha256sum -c SHA256SUMS.txt  and
-    git bundle verify cudaweb.bundle
+    git bundle list-heads cudaweb.bundle
   - Clone it:  git clone cudaweb.bundle ~/cudaweb  and work in ~/cudaweb.
   - Tell me the machine's details (uname -m, nvidia-smi, python3 -V, node -v)
     and your plan before installing anything.

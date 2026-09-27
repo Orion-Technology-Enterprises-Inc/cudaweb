@@ -20,7 +20,7 @@ IF CLAUDE CODE IS DOING THE WORK (recommended)
 IF YOU ARE DOING IT BY HAND
 ---------------------------
   sha256sum -c SHA256SUMS.txt           # the transfer arrived intact
-  git bundle verify cudaweb.bundle
+  git bundle list-heads cudaweb.bundle   # HEAD and refs/heads/main
   git clone cudaweb.bundle ~/cudaweb
   sudo apt install -y dpkg fakeroot python3 python3-venv build-essential
   # Node 20+, then: npm i -g pnpm
