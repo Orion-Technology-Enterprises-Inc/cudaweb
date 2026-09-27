@@ -1,5 +1,5 @@
 Paste the text below (between the lines) into Claude Code on the Linux
-machine, from inside the unzipped transferwl folder.
+machine, from inside the unzipped package folder (~/linux-update).
 ------------------------------------------------------------------------------
 You are working on cudaweb, a desktop app (Electron + Next.js + Python) that
 already runs on Windows. This folder is its Linux handoff from the Windows

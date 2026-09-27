@@ -10,7 +10,7 @@ step-by-step for the Linux side.
   Windows machine (build host)
     - Holds the reference repository: Desktop\cudaweb (git, branch main).
     - Builds and installs the Windows installer (cudawebinstall.exe).
-    - Packages the transfer: transferwl.zip (git bundle + source + guides).
+    - Packages the transfer: "linux update.zip" (git bundle + source + guides).
     - Applies changes that come back from Linux, rebuilds, re-packages.
 
   Linux machine (Ubuntu x86_64 or DGX Spark arm64)
@@ -30,18 +30,19 @@ step-by-step for the Linux side.
   Windows -> Linux
     1. Windows commits on main, then:
          git bundle create cudaweb.bundle HEAD main
-         (and rebuilds transferwl.zip - see section 5)
-    2. Copy transferwl.zip to the Linux machine.
+         (and rebuilds "linux update.zip" - see section 5)
+    2. Copy "linux update.zip" to the Linux machine.
 
   On Linux (first time)
-    3. unzip transferwl.zip && cd transferwl
+    3. unzip "linux update.zip" && mv "linux update" ~/linux-update
+       cd ~/linux-update
        sha256sum -c SHA256SUMS.txt          # nothing corrupted in transit
        git bundle list-heads cudaweb.bundle     # verify needs a repo; this does not
        git clone cudaweb.bundle ~/cudaweb
     4. Follow transferwl.txt: build, install, the checks in sections 4-9.
 
   On Linux (later rounds)
-    3. cd ~/cudaweb && git pull /path/to/transferwl/cudaweb.bundle main
+    3. cd ~/cudaweb && git pull ~/linux-update/cudaweb.bundle main
 
   Linux -> Windows
     5. Commit each fix on main. Note the commit you started from
@@ -74,9 +75,9 @@ step-by-step for the Linux side.
   - Report exactly what was verified and what was not.
 
 
-4. WHAT IS IN transferwl.zip
-----------------------------
-  transferwl/
+4. WHAT IS IN "linux update.zip"
+--------------------------------
+  linux update/   (rename to ~/linux-update after unpacking)
     README - START HERE.txt       orientation, quick start
     FIRST MESSAGE FOR CLAUDE.txt  paste into Claude Code on the Linux machine
     transferwl.txt                the Linux step-by-step (Claude reads this)
@@ -99,4 +100,4 @@ After any commit meant for Linux, from the repository root in Git Bash:
 It refuses to run with uncommitted changes, builds everything from HEAD with
 Linux line endings (never by copying the working folder - that is how CRLF
 endings and stray files get in), writes VERSION.txt and SHA256SUMS.txt, and
-produces transferwl.zip and transferwl.tar.gz in the repository root.
+produces "linux update.zip" and "linux update.tar.gz" in the repository root.

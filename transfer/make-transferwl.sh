@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build transferwl.zip / transferwl.tar.gz - the Linux handoff - from the
+# Build "linux update.zip" / "linux update.tar.gz" - the Linux handoff - from the
 # COMMITTED tree. Run from the repository root (Git Bash on Windows works):
 #
 #   ./transfer/make-transferwl.sh [output-dir]      (default: repository root)
@@ -29,7 +29,7 @@ fi
 COMMIT="$(git rev-parse --short HEAD)"
 VERSION="$(node -p "require('./cudawebalpha/client/package.json').version" 2>/dev/null || echo unknown)"
 STAGE="$(mktemp -d)"
-PKG="$STAGE/transferwl"
+PKG="$STAGE/linux update"
 mkdir -p "$PKG/source"
 
 echo "==> cudaweb $VERSION at $COMMIT"
@@ -64,18 +64,18 @@ EOF
 # Checksums of everything, relative paths, verifiable with `sha256sum -c`.
 ( cd "$PKG" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt )
 
-rm -f "$OUT/transferwl.zip" "$OUT/transferwl.tar.gz"
+rm -f "$OUT/linux update.zip" "$OUT/linux update.tar.gz"
 if [ -x /c/Windows/System32/tar.exe ]; then
     # Windows' own tar writes zip entries with forward slashes. PowerShell's
     # Compress-Archive writes backslashes, which unzip on Linux turns into
     # literal file names - never use it for this.
-    ( cd "$STAGE" && /c/Windows/System32/tar.exe -a -c -f "$(cygpath -w "$OUT/transferwl.zip")" transferwl )
+    ( cd "$STAGE" && /c/Windows/System32/tar.exe -a -c -f "$(cygpath -w "$OUT/linux update.zip")" "linux update" )
 elif command -v zip >/dev/null 2>&1; then
-    ( cd "$STAGE" && zip -qr "$OUT/transferwl.zip" transferwl )
+    ( cd "$STAGE" && zip -qr "$OUT/linux update.zip" "linux update" )
 fi
-tar --force-local -czf "$OUT/transferwl.tar.gz" -C "$STAGE" transferwl
+tar --force-local -czf "$OUT/linux update.tar.gz" -C "$STAGE" "linux update"
 
 rm -rf "$STAGE"
-echo "==> $(ls -la "$OUT/transferwl.zip" 2>/dev/null | awk '{print $5}') bytes  $OUT/transferwl.zip"
-echo "==> $(ls -la "$OUT/transferwl.tar.gz" | awk '{print $5}') bytes  $OUT/transferwl.tar.gz"
+echo "==> $(ls -la "$OUT/linux update.zip" 2>/dev/null | awk '{print $5}') bytes  $OUT/linux update.zip"
+echo "==> $(ls -la "$OUT/linux update.tar.gz" | awk '{print $5}') bytes  $OUT/linux update.tar.gz"
 echo "==> bundle sha256 $BUNDLE_SHA"

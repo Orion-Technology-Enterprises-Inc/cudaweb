@@ -32,17 +32,18 @@ Windows side, not the other way round. The Windows build is the reference.
 1. GET THE SOURCE
 -----------------
 Everything arrives as ONE file from the Windows machine (built there by
-transfer/make-transferwl.sh): transferwl.zip (or
-transferwl.tar.gz), carried by USB, a share, or scp over Tailscale. Unpack it
+transfer/make-transferwl.sh): "linux update.zip" (or
+"linux update.tar.gz"), carried by USB, a share, or scp over Tailscale. Unpack it
 and check it arrived intact:
-  cd ~ && unzip transferwl.zip        # or: tar xzf transferwl.tar.gz
-  cd ~/transferwl
+  cd ~ && unzip "linux update.zip"        # or: tar xzf "linux update.tar.gz"
+  mv ~/"linux update" ~/linux-update      # no space: easier in every command below
+  cd ~/linux-update
   sha256sum -c SHA256SUMS.txt         # every line must say OK
   cat VERSION.txt                     # version, commit, date
   git bundle list-heads cudaweb.bundle  # shows HEAD and refs/heads/main
                                       # (verify needs a repository; clone checks it too)
 
-Inside ~/transferwl:
+Inside ~/linux-update:
   README - START HERE.txt       orientation
   FIRST MESSAGE FOR CLAUDE.txt  the prompt that started this session
   transferwl.txt                this file
@@ -55,21 +56,22 @@ Inside ~/transferwl:
   SHA256SUMS.txt, VERSION.txt
 
 PREFERRED - WORK IN A GIT CLONE:
-  git clone ~/transferwl/cudaweb.bundle ~/cudaweb
+  git clone ~/linux-update/cudaweb.bundle ~/cudaweb
   cd ~/cudaweb && git log --oneline      # the top commit matches VERSION.txt
 Layout of the clone (the build script expects these relative positions):
   cudawebalpha/client, cudawebalpha/cudawebDC, cudawebalpha/linkdout-backend,
   cudawebalphaL, engineering overview/, transfer/, and the .txt guides.
 Scripts are committed executable with LF endings. .env is not in git; the
 build creates it from .env.example (public values only).
-Later updates from Windows arrive as a new transferwl.zip; pull its bundle:
-  cd ~/cudaweb && git pull ~/transferwl/cudaweb.bundle main
+Later updates from Windows arrive as a new "linux update.zip"; unpack it the
+same way (replace the old ~/linux-update) and pull its bundle:
+  cd ~/cudaweb && git pull ~/linux-update/cudaweb.bundle main
 
-FALLBACK - NO GIT: build from ~/transferwl/source (same code; the build
+FALLBACK - NO GIT: build from ~/linux-update/source (same code; the build
 script finds ../cudawebalpha/client from source/cudawebalphaL). If unzip
 dropped the execute bits:
-  chmod +x ~/transferwl/source/cudawebalphaL/scripts/*.sh ~/transferwl/source/cudawebalpha/client/*.sh
-Wherever this guide says ~/cudaweb/..., use ~/transferwl/source/... instead.
+  chmod +x ~/linux-update/source/cudawebalphaL/scripts/*.sh ~/linux-update/source/cudawebalpha/client/*.sh
+Wherever this guide says ~/cudaweb/..., use ~/linux-update/source/... instead.
 Excluded on purpose everywhere: node_modules, build output, Windows bundled
 Python, databases, logs. `pnpm install` restores dependencies.
 
@@ -87,7 +89,7 @@ Python must be >= 3.12 (DGX OS 7 / Ubuntu 24.04 ship 3.12).
 3. BUILD AND INSTALL
 --------------------
   cd ~/cudaweb/cudawebalphaL        # git clone
-  # (no git: cd ~/transferwl/source/cudawebalphaL)
+  # (no git: cd ~/linux-update/source/cudawebalphaL)
   ./scripts/build-deb.sh
 It runs `pnpm install` then `node scripts/build-electron.js --platform=linux
 --arch=<this machine>` and copies the .deb and .AppImage into

@@ -1,4 +1,4 @@
-CUDAWEB - LINUX TRANSFER PACKAGE (transferwl)
+CUDAWEB - LINUX UPDATE PACKAGE
 =============================================
 Everything needed to build, install, test and connect cudaweb on a Linux
 machine (Ubuntu x86_64 or NVIDIA DGX Spark arm64) so it works with the
@@ -8,8 +8,9 @@ checksum are in VERSION.txt.
 
 IF CLAUDE CODE IS DOING THE WORK (recommended)
 ----------------------------------------------
-  1. unzip transferwl.zip  (or: tar xzf transferwl.tar.gz)
-  2. cd transferwl
+  1. unzip "linux update.zip"   (or: tar xzf "linux update.tar.gz")
+     mv "linux update" ~/linux-update
+  2. cd ~/linux-update
   3. Start Claude Code here and paste the text from
      "FIRST MESSAGE FOR CLAUDE.txt".
   Claude reads transferwl.txt and asks before anything that needs your
