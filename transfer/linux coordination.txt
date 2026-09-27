@@ -1,0 +1,102 @@
+CUDAWEB - COORDINATING THE WINDOWS AND LINUX BUILDS
+====================================================
+How the two machines (and the Claude Code session on each) share one
+codebase without it drifting apart. Read with transferwl.txt, which is the
+step-by-step for the Linux side.
+
+
+1. WHO DOES WHAT
+----------------
+  Windows machine (build host)
+    - Holds the reference repository: Desktop\cudaweb (git, branch main).
+    - Builds and installs the Windows installer (cudawebinstall.exe).
+    - Packages the transfer: transferwl.zip (git bundle + source + guides).
+    - Applies changes that come back from Linux, rebuilds, re-packages.
+
+  Linux machine (Ubuntu x86_64 or DGX Spark arm64)
+    - Clones from the bundle, builds the .deb/AppImage FOR ITS OWN CPU
+      (native modules make cross-building wrong), installs, tests.
+    - Fixes Linux problems IN THE SHARED SOURCE, guarded by platform checks,
+      never changing Windows behaviour. Commits each fix with its reason.
+    - Sends commits back as a bundle, with a written report.
+
+  The person between them carries files (USB, a share, or scp over
+  Tailscale) and decides anything that needs a decision: installing Isaac
+  Sim, accepting licences, firewall changes, enabling job acceptance.
+
+
+2. ONE ROUND TRIP
+-----------------
+  Windows -> Linux
+    1. Windows commits on main, then:
+         git bundle create cudaweb.bundle HEAD main
+         (and rebuilds transferwl.zip - see section 5)
+    2. Copy transferwl.zip to the Linux machine.
+
+  On Linux (first time)
+    3. unzip transferwl.zip && cd transferwl
+       sha256sum -c SHA256SUMS.txt          # nothing corrupted in transit
+       git bundle verify cudaweb.bundle
+       git clone cudaweb.bundle ~/cudaweb
+    4. Follow transferwl.txt: build, install, the checks in sections 4-9.
+
+  On Linux (later rounds)
+    3. cd ~/cudaweb && git pull /path/to/transferwl/cudaweb.bundle main
+
+  Linux -> Windows
+    5. Commit each fix on main. Note the commit you started from
+       (BASE = the Windows commit at the top when you cloned/pulled).
+         git bundle create ~/cudaweb-linux-changes.bundle BASE..main
+    6. Write ~/cudaweb-linux-report.txt (transferwl.txt section 11).
+    7. Copy both files back to Windows.
+
+  On Windows
+    8. cd Desktop\cudaweb
+       git bundle verify <path>\cudaweb-linux-changes.bundle
+       git pull <path>\cudaweb-linux-changes.bundle main
+       Review each Linux commit (git log -p BASE..main). Anything touching a
+       Windows code path is checked before building.
+    9. Rebuild the Windows installer, install it, re-package the transfer.
+
+  If both sides committed at once, `git pull` merges; resolve conflicts on
+  Windows, where the reference build lives.
+
+
+3. RULES BOTH SIDES KEEP
+-----------------------
+  - One source tree. No Linux-only fork, no copied files.
+  - The Windows build is the reference behaviour; Linux matches it.
+  - Every commit says what it fixes and why (the history is the handover).
+  - Never commit: .env (build copies .env.example), node_modules, dist,
+    databases, logs, generated Prisma clients, tokens or keys.
+  - Nothing is installed, licensed, opened in a firewall, or switched on
+    ("takes jobs") without asking the person.
+  - Report exactly what was verified and what was not.
+
+
+4. WHAT IS IN transferwl.zip
+----------------------------
+  transferwl/
+    README - START HERE.txt       orientation, quick start
+    FIRST MESSAGE FOR CLAUDE.txt  paste into Claude Code on the Linux machine
+    transferwl.txt                the Linux step-by-step (Claude reads this)
+    linux coordination.txt        this file
+    Hello cudaworld.txt           short walkthrough for people
+    cudaweb 2.1 evaluation.txt    the test checklist (all versions)
+    engineering overview/         one document per area; Linux: 14, 05, 07,
+                                  13, 17, 18
+    cudaweb.bundle                the git repository (branch main)
+    source/                       the same code as plain files, for a machine
+                                  without git
+    SHA256SUMS.txt                checksums of everything above
+    VERSION.txt                   version, commit, date, bundle hash
+
+
+5. RE-PACKAGING ON WINDOWS
+--------------------------
+After any commit meant for Linux, from the repository root in Git Bash:
+    ./transfer/make-transferwl.sh
+It refuses to run with uncommitted changes, builds everything from HEAD with
+Linux line endings (never by copying the working folder - that is how CRLF
+endings and stray files get in), writes VERSION.txt and SHA256SUMS.txt, and
+produces transferwl.zip and transferwl.tar.gz in the repository root.

@@ -1,0 +1,28 @@
+Paste the text below (between the lines) into Claude Code on the Linux
+machine, from inside the unzipped transferwl folder.
+------------------------------------------------------------------------------
+You are working on cudaweb, a desktop app (Electron + Next.js + Python) that
+already runs on Windows. This folder is its Linux handoff from the Windows
+build machine. Your job is to build, install and test it on THIS Linux machine
+and make it work with the Windows machines, without changing Windows
+behaviour.
+
+Before anything else, read in this order:
+  1. transferwl.txt            - your step-by-step; follow it section by section
+  2. linux coordination.txt    - how changes flow between Windows and Linux
+  3. engineering overview/14, 05, 07, 13, 17 and 18
+
+Then:
+  - Verify the transfer:  sha256sum -c SHA256SUMS.txt  and
+    git bundle verify cudaweb.bundle
+  - Clone it:  git clone cudaweb.bundle ~/cudaweb  and work in ~/cudaweb.
+  - Tell me the machine's details (uname -m, nvidia-smi, python3 -V, node -v)
+    and your plan before installing anything.
+
+Ask me before: any sudo command beyond installing the packages transferwl.txt
+lists, firewall changes, installing drivers or Isaac Sim, accepting any
+licence, and turning on "This machine takes jobs". Commit every fix with its
+reason. Report what you verified and what you did not, exactly - unverified
+is not done. When finished, produce ~/cudaweb-linux-report.txt and
+~/cudaweb-linux-changes.bundle as transferwl.txt section 11 describes.
+------------------------------------------------------------------------------

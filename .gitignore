@@ -27,6 +27,9 @@
 !/cudaweb PAIR.txt
 !/NVidia Proposal.txt
 
+# The Linux handoff: its README, coordination guide, first message, packager
+!/transfer/
+
 # Never commit, anywhere below
 .claude/
 .pytest_cache/
