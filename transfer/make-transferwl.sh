@@ -12,6 +12,12 @@ set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 OUT="${1:-$ROOT}"
+# Git Bash on Windows: GNU tar reads "C:/..." as a remote host called C, and
+# Windows' tar.exe wants C:\... - so keep a POSIX form and a native form.
+if command -v cygpath >/dev/null 2>&1; then
+    OUT="$(cygpath -u "$OUT")"
+fi
+mkdir -p "$OUT"
 cd "$ROOT"
 
 if [ -n "$(git status --porcelain)" ]; then
@@ -30,7 +36,7 @@ echo "==> cudaweb $VERSION at $COMMIT"
 
 # The repository, as a bundle git can clone from.
 git bundle create "$PKG/cudaweb.bundle" HEAD main >/dev/null 2>&1
-git bundle verify "$PKG/cudaweb.bundle" >/dev/null
+git bundle verify "$PKG/cudaweb.bundle" >/dev/null 2>&1
 
 # The same code as plain files, LF endings.
 git -c core.eol=lf -c core.autocrlf=false archive HEAD -- cudawebalpha cudawebalphaL | tar -x -C "$PKG/source"
@@ -63,11 +69,11 @@ if [ -x /c/Windows/System32/tar.exe ]; then
     # Windows' own tar writes zip entries with forward slashes. PowerShell's
     # Compress-Archive writes backslashes, which unzip on Linux turns into
     # literal file names - never use it for this.
-    ( cd "$STAGE" && /c/Windows/System32/tar.exe -a -c -f "$OUT/transferwl.zip" transferwl )
+    ( cd "$STAGE" && /c/Windows/System32/tar.exe -a -c -f "$(cygpath -w "$OUT/transferwl.zip")" transferwl )
 elif command -v zip >/dev/null 2>&1; then
     ( cd "$STAGE" && zip -qr "$OUT/transferwl.zip" transferwl )
 fi
-tar -czf "$OUT/transferwl.tar.gz" -C "$STAGE" transferwl
+tar --force-local -czf "$OUT/transferwl.tar.gz" -C "$STAGE" transferwl
 
 rm -rf "$STAGE"
 echo "==> $(ls -la "$OUT/transferwl.zip" 2>/dev/null | awk '{print $5}') bytes  $OUT/transferwl.zip"
