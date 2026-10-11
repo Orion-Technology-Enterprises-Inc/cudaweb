@@ -17,7 +17,6 @@ Key files
   build-config.yaml                     paths and package sets per platform
   python/requirements.txt               CPU set
   python/requirements-cuda.txt          CUDA 13 (cu130) set - default with a GPU
-  python/requirements-cuda-legacy.txt   cu126 for older drivers
 
 
 FLOW

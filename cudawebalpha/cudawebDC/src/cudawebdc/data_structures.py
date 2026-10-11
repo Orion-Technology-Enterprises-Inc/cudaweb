@@ -5,9 +5,8 @@ were shaped around hivemind's DHT records; these are shaped around an explicit
 membership registry and an organization-scoped approval model, which is a
 different problem.
 
-Deliberately serialization-agnostic: the data-plane encoding lives in
-utils/wire.py and the control-plane encoding in the gRPC protos. These are
-plain dataclasses so tests can build them without a transport.
+Deliberately serialization-agnostic: plain dataclasses, so tests can build
+them without a transport.
 
 Design reference: ../../docs/plan/04-sharding-and-pipeline-design.txt sections 1-3
 """

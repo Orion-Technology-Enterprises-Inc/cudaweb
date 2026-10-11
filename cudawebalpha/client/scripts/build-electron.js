@@ -247,7 +247,6 @@ class BuildScript {
       targets.push("windows");
     } else if (this.platform === "linux") {
       // Linux: Include multiple OpenSSL versions for compatibility
-      // Similar to Dockerfile.electron-linux approach
       targets.push("debian-openssl-3.0.x", "debian-openssl-1.1.x");
       // DGX Spark (GB10, DGX OS 7) and other Grace/arm64 hosts. Prisma names
       // the arm64 engines separately; without this an arm64 build has no query

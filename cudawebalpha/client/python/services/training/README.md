@@ -15,9 +15,7 @@ training/
 ├── data_collator.py         # CustomDataCollatorForLanguageModeling
 ├── loss_computer.py         # compute_loss
 ├── speed_tracker.py         # ETA/speed for progress
-├── api_client.py            # ApiClient for task updates
-├── dataset_loader.py        # Legacy dataset loading (not used by run_training)
-└── artifact_manager.py      # Artifact management (offline; not in pipeline)
+└── api_client.py            # ApiClient for task updates
 ```
 
 Entry point: `train_model.py` in parent directory (`python/services/`).

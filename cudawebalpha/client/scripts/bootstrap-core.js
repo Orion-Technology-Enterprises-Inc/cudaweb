@@ -1252,8 +1252,8 @@ async function runBootstrap(options = {}) {
   // pip is idempotent: run against a partly populated venv it resolves what is
   // already satisfied in seconds and downloads only what is missing. So the
   // second attempt RESUMES. Only when a resumed install fails too is the venv
-  // itself suspect, and only then is it cleared - a corrupt venv is real (see
-  // check-venv-corruption.js), it is just not the first thing to assume.
+  // itself suspect, and only then is it cleared - a corrupt venv is real, it
+  // is just not the first thing to assume.
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       logger.info(`Starting bootstrap (attempt ${attempt}/${maxRetries})...`);

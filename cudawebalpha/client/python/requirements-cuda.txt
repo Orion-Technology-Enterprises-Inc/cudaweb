@@ -9,8 +9,6 @@
 #   "Could not find a version that satisfies torch==2.13.0+cu129".
 # Verified against download.pytorch.org for cp312/cp313 win_amd64.
 #
-# Older drivers: requirements-cuda-legacy.txt (cu126, same torch, r525+)
-#
 # Verified 2026-08-18. Python 3.12/3.13.
 
 --extra-index-url https://download.pytorch.org/whl/cu130

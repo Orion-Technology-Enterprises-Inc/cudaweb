@@ -22,7 +22,7 @@ detects one, prefers it, and says so.
 WHAT THIS DOES NOT FIX
 ----------------------
 Reachability is not throughput. Activations cross the network on every forward
-pass (see client/sequential_autograd.py), so a 50 ms inter-site link costs
+pass, so a 50 ms inter-site link costs
 ~50 ms per hop per token regardless of how the packets get there. The placement
 solver already accounts for this - ../05 section 7 notes it "will keep whole
 models on one side rather than straddling, unless VRAM forces otherwise". An
