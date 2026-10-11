@@ -25,7 +25,7 @@ fi
 # The ports other machines actually dial. Same numbers and same scope as the
 # Windows installer - cross-platform peering depends on both sides agreeing.
 #
-#   1717   the app's own server: block traffic, documents, LinkdOut invites.
+#   1717   the app's own server: block traffic and documents.
 #          This was missing, so with ufw on a Linux node could enroll (31330)
 #          and then time out on every layer request.
 #   31330  the coordinator, forwarded from inside the app.

@@ -57,6 +57,5 @@ WHAT SHIPS WHERE
   app.asar            electron/, lib/, .next/ (compiled app/), public/, locales/
   resources/python    services/*.py, requirements*.txt, vendor/
   resources/cudawebDC cudawebDC package source
-  resources/linkdout  LinkdOut service
   resources/scripts   bootstrap-core.js, collector, runtime probe
   resources/          bootstrap.ps1/.sh, build-config.yaml, INSTALL-TROUBLESHOOTING.md

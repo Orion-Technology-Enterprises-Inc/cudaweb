@@ -36,7 +36,7 @@ STARTUP ORDER (main.js)
   6. PAIR engine adapter started on 127.0.0.1:31334.
   7. Python runtime ensured in the background, supervised with backoff
      (15 s -> 5 min, never gives up). When ready: coordinator, then block
-     server + gateway + LinkdOut under a supervisor.
+     server + gateway under a supervisor.
   8. NVIDIA driver check after 4 s (dialog; auto-download on Windows only).
   9. Auto-update check if the build has a publish provider.
 
@@ -67,7 +67,6 @@ MAIN SCREENS
   Hugging Face                                             model downloads
   cudawebDC                                                cluster, placement
   API Manager                                              endpoints + PAIR card
-  LinkdOut                                                 shared servers
   Organization, Messages, File management, Profile
 
 

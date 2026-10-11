@@ -9,12 +9,11 @@
 !/.gitattributes
 !/README.txt
 
-# Application, distributed engine and LinkdOut service
+# Application and distributed engine
 !/cudawebalpha/
 /cudawebalpha/*
 !/cudawebalpha/client/
 !/cudawebalpha/cudawebDC/
-!/cudawebalpha/linkdout-backend/
 
 # Linux build driver (expects ../cudawebalpha/client)
 !/cudawebalphaL/

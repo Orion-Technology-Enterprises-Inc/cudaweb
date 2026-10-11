@@ -6,9 +6,9 @@ IDENTITY
 --------
 People sign in against the alphaweb control plane (NEXT_PUBLIC_API_URL,
 https://api.alphaweb.space/api/v1). It owns accounts, organizations,
-membership and billing. cudaweb owns capability: whether a person is a
-cudaweb admin (LinkdOut org/admins), which machines are nodes, what they run.
-An organization role is not the same as cudaweb admin.
+membership and billing; the organization role (owner/admin) is what makes
+someone a cudaweb admin. cudaweb owns which machines are nodes and what they
+run.
 
 
 MACHINE ENROLLMENT
@@ -40,9 +40,6 @@ WHAT IS PROTECTED, AND BY WHAT
     network - use Tailscale (WireGuard) across untrusted networks.
   - Documents served peer to peer are authorised by asking the control plane,
     not by caller IP (an earlier IP check granted nothing; see 12).
-  - LinkdOut joins send the caller's alphaweb bearer token to the host the
-    person named in the invite; the host is never taken from a response, is
-    validated as host:port, and the UI names it before confirming (see 11).
   - /api/pair POST (writes PAIR's config) answers only callers on this
     machine, using the socket address stamped by electron/modules/server.js.
   - The PAIR engine adapter (31334) and all Python services bind loopback.

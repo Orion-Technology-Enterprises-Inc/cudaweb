@@ -10,15 +10,6 @@
  * Email is displayed but not editable. There is no endpoint to change it, and
  * an input that always fails on save is worse than a plain statement of the
  * fact.
- *
- * It also carries the professional profile — role, skills, education, work
- * history — which is the same record LinkdOut collects, not a copy of it. That
- * is deliberate: LinkdOut is where somebody first writes it down, because that
- * is where it means something, but this is where a person looks for their own
- * details afterwards, so once an admin confirms it, it shows here. Editing it
- * here goes back through the same confirmation, since a description nobody has
- * vouched for is exactly what the approval step exists to keep off other
- * people's screens.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -33,21 +24,10 @@ import SaveIcon from '@mui/icons-material/Save';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import ShieldIcon from '@mui/icons-material/Shield';
-import WorkIcon from '@mui/icons-material/Work';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/useAuth';
-import { isCudawebAdmin, roleBlurb, roleColor, roleLabel } from '@/lib/auth/roles';
-import {
-  ENTRY_GUIDANCE,
-  PROFILE_FIELDS,
-  confirmedEntries,
-  entriesToText,
-  fetchProfile,
-  hasAnyEntries,
-  saveProfile as putLinkdoutProfile,
-  splitEntries
-} from '@/lib/linkdout/profile';
+import { isOrgAdmin, roleBlurb, roleColor, roleLabel } from '@/lib/auth/roles';
 
 /** The renderer holds the token; every proxy call forwards it. */
 function authHeaders() {
@@ -69,14 +49,6 @@ export default function ProfilePage() {
 
   const [name, setName] = useState('');
   const [savingName, setSavingName] = useState(false);
-
-  // The professional profile, held as the line somebody types. A comma in it
-  // separates entries, exactly as it does on the LinkdOut tab - same record,
-  // same rule, one implementation in lib/linkdout/profile.
-  const [work, setWork] = useState(null);
-  const [workMeta, setWorkMeta] = useState(null);
-  const [savingWork, setSavingWork] = useState(false);
-  const [workUnavailable, setWorkUnavailable] = useState(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -103,52 +75,9 @@ export default function ProfilePage() {
     }
   }, []);
 
-  const refreshWork = useCallback(async () => {
-    try {
-      const mine = await fetchProfile();
-      setWork(entriesToText(mine));
-      setWorkMeta({
-        approved: mine.approved,
-        self_approves: mine.self_approves,
-        pending_changes: mine.pending_changes,
-        confirmed: confirmedEntries(mine)
-      });
-      setWorkUnavailable(null);
-    } catch (err) {
-      // LinkdOut is a separate service and may simply not be running. That is
-      // not a reason for this page to look broken - it is a reason to say so
-      // and leave the account details alone.
-      setWorkUnavailable(err.message);
-    }
-  }, []);
-
   useEffect(() => {
     refresh();
-    refreshWork();
-  }, [refresh, refreshWork]);
-
-  const saveWork = async () => {
-    setSavingWork(true);
-    try {
-      const saved = await putLinkdoutProfile(work);
-      setWork(entriesToText(saved));
-      setWorkMeta({
-        approved: saved.approved,
-        self_approves: saved.self_approves,
-        pending_changes: saved.pending_changes,
-        confirmed: confirmedEntries(saved)
-      });
-      toast.success(
-        saved.approved
-          ? 'Profile updated'
-          : 'Saved — an admin has to confirm the change before it takes effect'
-      );
-    } catch (err) {
-      toast.error(`Could not save: ${err.message}`);
-    } finally {
-      setSavingWork(false);
-    }
-  };
+  }, [refresh]);
 
   const saveName = async () => {
     const trimmed = name.trim();
@@ -204,17 +133,11 @@ export default function ProfilePage() {
   const email = shown.email || '—';
   const orgRole = shown.org_role || shown.orgRole || '';
   const orgId = shown.org_id ?? shown.orgId ?? null;
-  // What this account IS, not which column it was read from. An organization's
-  // owner is an administrator, and showing them the global "user" field - which
-  // is "user" for almost everybody - told them the opposite. See lib/auth/roles.
-  // LinkdOut derives administrator standing per request, and it is the only
-  // thing that knows about a grant made in the Organization tab - the control
-  // plane, which /api/profile reads, has no such concept. self_approves IS
-  // that answer: an account whose own profile edits need nobody's confirmation
-  // is one cudaweb treats as an administrator.
-  const account = { ...shown, cudaweb_admin: workMeta?.self_approves === true };
+  // What this account IS, not which column it was read from: an owner is an
+  // administrator even though the global role says "user". See lib/auth/roles.
+  const account = shown;
   const standing = roleLabel(account);
-  const administers = isCudawebAdmin(account);
+  const administers = isOrgAdmin(account);
   const nameChanged = name.trim() && name.trim() !== (profile?.username || profile?.name || '');
 
   return (
@@ -290,115 +213,6 @@ export default function ProfilePage() {
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
               {roleBlurb(account)}
             </Typography>
-          </Paper>
-
-          {/* ---- professional profile ----
-              The same record LinkdOut collects. Shown here once confirmed,
-              editable here afterwards, and an edit goes back for confirmation
-              rather than taking effect on its own. */}
-          <Paper variant="outlined" sx={{ p: 2.5, mb: 3 }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
-              <WorkIcon fontSize="small" color="action" />
-              <Typography variant="h6">Professional profile</Typography>
-              {workMeta?.approved && (
-                <Chip size="small" color="success" variant="outlined" label="Confirmed" />
-              )}
-              {workMeta?.pending_changes && (
-                <Chip size="small" color="warning" variant="outlined" label="Awaiting confirmation" />
-              )}
-            </Stack>
-
-            {workUnavailable ? (
-              <Typography variant="body2" color="text.secondary">
-                Your role, skills, education and work history live with LinkdOut, which is not
-                reachable right now ({workUnavailable}). Open the LinkdOut tab to start it.
-              </Typography>
-            ) : !work ? (
-              <Box sx={{ display: 'flex', p: 2 }}>
-                <CircularProgress size={20} />
-              </Box>
-            ) : (
-              <>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  {workMeta?.self_approves
-                    ? 'You administer, so changes you make here take effect as you save them. '
-                    : 'Changes are confirmed by an admin of a server you are in before they take effect. '}
-                  {ENTRY_GUIDANCE}
-                </Typography>
-
-                {/* What is established: the version an admin vouched for, and
-                    the reason this section is on this tab at all. */}
-                {hasAnyEntries(workMeta?.confirmed) && (
-                  <Box sx={{ mb: 2.5 }}>
-                    {PROFILE_FIELDS.filter(({ key }) => workMeta.confirmed[key].length > 0).map(
-                      ({ key, label }) => (
-                        <Stack
-                          key={key}
-                          direction="row"
-                          spacing={0.5}
-                          flexWrap="wrap"
-                          useFlexGap
-                          alignItems="center"
-                          sx={{ mb: 0.75 }}
-                        >
-                          <Typography variant="caption" color="text.secondary" sx={{ minWidth: 140 }}>
-                            {label}
-                          </Typography>
-                          {workMeta.confirmed[key].map((entry) => (
-                            <Chip key={entry} size="small" color="success" variant="outlined" label={entry} />
-                          ))}
-                        </Stack>
-                      )
-                    )}
-                    {workMeta.pending_changes && (
-                      <Typography variant="caption" color="warning.main" display="block" sx={{ mt: 1 }}>
-                        You have changes below waiting on an admin. Until they are confirmed, the
-                        entries above are what everyone sees.
-                      </Typography>
-                    )}
-                  </Box>
-                )}
-
-                <Divider sx={{ mb: 2 }} />
-
-                <Grid container spacing={2}>
-                  {PROFILE_FIELDS.map(({ key, label, rows, hint }) => {
-                    const entries = splitEntries(work[key]);
-                    return (
-                      <Grid item xs={12} md={6} key={key}>
-                        <TextField
-                          fullWidth
-                          size="small"
-                          label={label}
-                          placeholder={hint}
-                          multiline={rows > 1}
-                          minRows={rows > 1 ? rows : undefined}
-                          value={work[key]}
-                          onChange={(e) => setWork((w) => ({ ...w, [key]: e.target.value }))}
-                        />
-                        {entries.length > 0 && (
-                          <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 0.75 }}>
-                            {entries.map((entry) => (
-                              <Chip key={entry} size="small" variant="outlined" label={entry} />
-                            ))}
-                          </Stack>
-                        )}
-                      </Grid>
-                    );
-                  })}
-                </Grid>
-
-                <Button
-                  variant="contained"
-                  startIcon={<SaveIcon />}
-                  onClick={saveWork}
-                  disabled={savingWork}
-                  sx={{ mt: 2 }}
-                >
-                  {savingWork ? 'Saving…' : 'Save profile'}
-                </Button>
-              </>
-            )}
           </Paper>
 
           {/* ---- password ---- */}

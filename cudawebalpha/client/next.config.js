@@ -1,6 +1,5 @@
 const webpack = require('webpack');
 
-// 最佳实践配置示例
 module.exports = {
   experimental: {
     serverComponentsExternalPackages: [
@@ -8,7 +7,6 @@ module.exports = {
       'pdfjs-dist', 
       '@hyzyla/pdfium', 
       'electron',
-      '@dweb-browser/zstd-wasm',  // Externalize to prevent WASM bundling issues
       // sharp loads a platform-specific .node binding plus libvips DLLs.
       // Bundled, webpack decides how that binding gets reached; external, it
       // is a plain require() from node_modules at runtime - which is what the
@@ -43,9 +41,6 @@ module.exports = {
         contextRegExp: /lib\/utils/
       }),
       new webpack.IgnorePlugin({
-        resourceRegExp: /@dweb-browser\/zstd-wasm/
-      }),
-      new webpack.IgnorePlugin({
         resourceRegExp: /\.wasm$/
       })
     );
@@ -70,12 +65,8 @@ module.exports = {
         return callback(null, `commonjs ${request}`);
       }
       
-      // Externalize @dweb-browser/zstd-wasm and WASM files (used by electron modules)
-      if (
-        request.includes('@dweb-browser/zstd-wasm') ||
-        request.includes('zstd-wasm') ||
-        request.endsWith('.wasm')
-      ) {
+      // WASM files (e.g. @hyzyla/pdfium) load at runtime, not through webpack
+      if (request.endsWith('.wasm')) {
         return callback(null, `commonjs ${request}`);
       }
       

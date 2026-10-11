@@ -60,48 +60,6 @@ function useAuthState() {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
-  // Administrator access granted inside cudaweb, which the control plane knows
-  // nothing about. Held apart from `user` because it comes from a different
-  // service and may simply be unavailable - see the effect below.
-  const [cudawebAdmin, setCudawebAdmin] = useState(false);
-
-  /**
-   * Ask cudaweb whether this account administers it.
-   *
-   * Two sources of the same standing, and they answer different halves. The
-   * control plane knows the ORGANIZATION role - owner, admin, member - which
-   * is about membership and billing. LinkdOut knows about a grant made in the
-   * Organization tab, which is about what someone may do in this app and
-   * touches neither.
-   *
-   * Additive only. If LinkdOut is not running - it is a separate service, and
-   * it starts with the app - this stays false and the organization role
-   * decides on its own, exactly as it did before grants existed. A failure
-   * here can never take access away from somebody who has it.
-   */
-  useEffect(() => {
-    if (!token) {
-      setCudawebAdmin(false);
-      return undefined;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('/api/linkdout/me', {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store'
-        });
-        if (!res.ok) return;
-        const me = await res.json();
-        if (!cancelled) setCudawebAdmin(Boolean(me?.may_create_servers));
-      } catch (_) {
-        /* LinkdOut is not up; the organization role stands on its own. */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [token]);
 
   // Restore a previous session. No auto-login: absence of a token means signed
   // out, which is the whole point of having authentication.
@@ -237,15 +195,10 @@ function useAuthState() {
     isAdmin: Boolean(user?.isAdmin),
     // Organization admin: owns the parent node for this org's cudawebDC swarm
     // and sees the Organization tab.
-    // Either source is enough: an organization admin administers cudaweb, and
-    // so does somebody granted it here.
-    isOrgAdmin: Boolean(user?.isOrgAdmin) || cudawebAdmin,
-    // Which of the two it came from, for screens that need to say so.
-    isCudawebAdminByGrant: cudawebAdmin && !user?.isOrgAdmin,
+    isOrgAdmin: Boolean(user?.isOrgAdmin),
     role: user?.role || null,
     // What this account is called on screen - see lib/auth/roles.
-    roleLabel:
-      cudawebAdmin && !user?.isOrgAdmin ? 'cudaweb administrator' : user?.roleLabel || null,
+    roleLabel: user?.roleLabel || null,
     orgRole: user?.orgRole || null
   };
 }

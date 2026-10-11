@@ -13,7 +13,6 @@ llmProviders table; clients are in lib/llm/core.
   ollama     http://127.0.0.1:11434/api                OllamaClient
   localhf    in-process Python worker                  LocalHFClient
   cudawebdc  http://127.0.0.1:1717/api/cudawebdc/v1/   OpenAIClient
-  linkdout   http://127.0.0.1:1717/api/linkdout/v1/    OpenAIClient
   pair       http://127.0.0.1:1234/v1/                 OpenAIClient  (2.1.0)
   openai, openrouter, deepseek, zhipu, ...            hosted vendors
 
@@ -40,7 +39,7 @@ at 31331 a member would ask its own idle coordinator.
 API MANAGER
 -----------
 app/api-manager/page.js - named endpoints with their own key, base URL, port
-and live model list; presets for cudawebDC, LinkdOut, NVIDIA PAIR and custom.
+and live model list; presets for cudawebDC, NVIDIA PAIR and custom.
 Entries land in the same tables the pickers read. Keys are stored locally.
 
 

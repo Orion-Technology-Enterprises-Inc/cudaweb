@@ -1,8 +1,0 @@
-# None.
-#
-# LinkdOut imports only the Python standard library, so it runs inside the
-# cudaweb desktop app's bundled runtime as readily as on a server. See
-# app/store.py for why that constraint exists.
-#
-# pytest is needed to run the tests, and nothing else:
-#   pip install pytest

@@ -6,11 +6,9 @@
  * to a ticket, kept for a record. JSON would preserve more structure and be
  * worse at every one of those.
  *
- * The same function serves three conversations that store their messages
- * differently - the cudawebDC model chat, LinkdOut feeds, and messages with
- * people - because each caller says how to read ONE of its entries and this
- * handles the rest. Three separate save buttons producing three different file
- * layouts would be the obvious alternative and a worse one.
+ * The same function serves conversations that store their messages
+ * differently - the cudawebDC model chat and messages with people - because
+ * each caller says how to read ONE of its entries and this handles the rest.
  */
 
 /** A timestamp that sorts, reads, and is legal in a filename. */
@@ -33,8 +31,7 @@ function safeName(text) {
 
 function when(value) {
   if (!value) return '';
-  // Seconds or milliseconds: LinkdOut stores Unix seconds, the message store
-  // stores milliseconds, and a transcript dated 1970 helps nobody.
+  // Seconds or milliseconds: a transcript dated 1970 helps nobody.
   const n = Number(value);
   const ms = Number.isFinite(n) ? (n > 1e12 ? n : n * 1000) : Date.parse(value);
   if (!Number.isFinite(ms) || ms <= 0) return '';

@@ -35,13 +35,12 @@ It runs `pnpm install` then `node scripts/build-electron.js --platform=linux
 
 | Port  | Bound to | Who dials it | What it carries |
 |-------|----------|--------------|-----------------|
-| 1717  | all interfaces | peers | the app's own server: block traffic (`/api/cudawebdc/v1/blocks/*`), documents, LinkdOut |
+| 1717  | all interfaces | peers | the app's own server: block traffic (`/api/cudawebdc/v1/blocks/*`), documents |
 | 31330 | all interfaces | members | coordinator (forwarded inside the app to 31329) |
 | 31329 | loopback | the app | coordinator process |
 | 31331 | loopback | the app | gateway (OpenAI-compatible, tokenizer + LM head) |
 | 31333 | loopback | the app | block server |
 | 31334 | loopback | NVIDIA PAIR | cudaweb engine for PAIR (see `docs/PAIR-INTEGRATION.md`) |
-| 8100  | loopback | the app | LinkdOut service |
 
 Transport is plain HTTP on a private network or a Tailscale overlay; nodes
 authenticate with enrollment codes and per-node tokens. Only **1717 and 31330**

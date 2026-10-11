@@ -14,51 +14,10 @@ const execAsync = promisify(exec);
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-// Find Python executable using unified utility
 function getPythonExecutable() {
-  const backendPath = path.join(process.cwd(), '..', 'backend');
-  const clientPythonPath = path.join(process.cwd(), 'python');
-  
-  // Check backend venv first
-  const backendVenvPython = path.join(backendPath, 'venv', 'bin', 'python3');
-  const backendVenvPythonWin = path.join(backendPath, 'venv', 'Scripts', 'python.exe');
-  
-  // Check client python venv
-  const clientVenvPython = path.join(clientPythonPath, 'venv', 'bin', 'python3');
-  const clientVenvPythonWin = path.join(clientPythonPath, 'venv', 'Scripts', 'python.exe');
-  
-  // Use unified Python detection
-  const pythonInfo = findPythonExecutable(
-    clientVenvPython || backendVenvPython,
-    clientVenvPythonWin || backendVenvPythonWin
-  );
-  
-  if (pythonInfo.cmd && !pythonInfo.error) {
-    return pythonInfo.cmd;
-  }
-  
-  // Platform-specific fallback
-  if (process.platform === 'win32') {
-    // Windows: Try 'python' first, then 'py' launcher
-    const { execSync } = require('child_process');
-    const winCandidates = ['python', 'py'];
-    for (const cmd of winCandidates) {
-      try {
-        execSync(`"${cmd}" --version`, { 
-          stdio: 'ignore', 
-          timeout: 2000,
-          shell: true
-        });
-        return cmd;
-      } catch (e) {
-        continue;
-      }
-    }
-    throw new Error('Python not found. Please install Python 3.8+ from python.org');
-  } else {
-    // Unix-like: Use python3
-    return 'python3';
-  }
+  const { cmd, error } = findPythonExecutable();
+  if (!cmd || error) throw new Error(error || 'Python not found');
+  return cmd;
 }
 
 /**

@@ -59,8 +59,7 @@ PREFERRED - WORK IN A GIT CLONE:
   git clone ~/linux-update/cudaweb.bundle ~/cudaweb
   cd ~/cudaweb && git log --oneline      # the top commit matches VERSION.txt
 Layout of the clone (the build script expects these relative positions):
-  cudawebalpha/client, cudawebalpha/cudawebDC, cudawebalpha/linkdout-backend,
-  cudawebalphaL, engineering overview/, transfer/, and the .txt guides.
+  cudawebalpha/client, cudawebalpha/cudawebDC, cudawebalphaL, engineering overview/, transfer/, and the .txt guides.
 Scripts are committed executable with LF endings. .env is not in git; the
 build creates it from .env.example (public values only).
 Later updates from Windows arrive as a new "linux update.zip"; unpack it the

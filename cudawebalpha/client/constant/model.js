@@ -29,15 +29,6 @@ export const MODEL_PROVIDERS = [
     defaultModels: []
   },
   {
-    id: 'linkdout',
-    name: 'LinkdOut server',
-    // The model a LinkdOut server is running, wherever its machines are. The
-    // app resolves which server from the model id, so this endpoint is the
-    // same on every machine and needs no per-server configuration.
-    defaultEndpoint: 'http://127.0.0.1:1717/api/linkdout/v1/',
-    defaultModels: []
-  },
-  {
     id: 'pair',
     name: 'NVIDIA PAIR (router)',
     // PAIR's OpenAI-compatible facade on this machine (the LM Studio slot).

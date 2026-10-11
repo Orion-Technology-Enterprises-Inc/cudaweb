@@ -24,8 +24,8 @@ Linux connectivity and install (bugs found and fixed):
      (~/.config/cudaweb and ~/.local/share/cudaweb) and macOS.
   c. bootstrap.sh reported every failed Linux runtime install as success, and
      tried `sudo` with no terminal (hang). Both fixed.
-  d. The .deb opened 31330-31332 but not 1717 (the port that carries layers,
-     documents and LinkdOut), and fixed chrome-sandbox under /opt/CudaWeb
+  d. The .deb opened 31330-31332 but not 1717 (the port that carries layers
+     and documents), and fixed chrome-sandbox under /opt/CudaWeb
      instead of /opt/cudaweb, so the app would not start on Ubuntu 24.04 /
      DGX OS 7. Both fixed; ufw and firewalld supported, scoped to private
      ranges and Tailscale (100.64.0.0/10), same as Windows.
@@ -187,7 +187,7 @@ NOT yet verified - this is what the evaluation is for:
 10. OMNIVERSE (2.3.0)
 ---------------------
   On a machine with an RTX GPU and Isaac Sim (or a Kit app):
-  [ ] Sidebar Tools list: ... cudawebDC, Robotics, Omniverse, LinkdOut ...
+  [ ] Sidebar Tools list: ... cudawebDC, Robotics, Omniverse ...
   [ ] Omniverse tab lists Isaac Sim with its version (install in C:\isaacsim,
       %USERPROFILE%\isaacsim, ~/isaacsim); otherwise "Add a Kit app" with the
       launcher's full path works and the app appears.

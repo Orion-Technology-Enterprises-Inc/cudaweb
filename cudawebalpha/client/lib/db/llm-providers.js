@@ -8,14 +8,12 @@ const LOCALHF_PROVIDER = { id: 'localhf', name: 'Local HF (CUDA)', apiUrl: '' };
  *
  * They are backfilled into an existing database rather than only seeded into a
  * new one. A provider added in a later version would otherwise never appear
- * for anyone who had already run the app once - which is exactly what happened
- * to the LinkdOut and cudawebDC endpoints: they were in constant/model.js, so
- * the code knew about them, but this table is what the model settings and the
- * dataset generation config actually read, and they were not in it.
+ * for anyone who had already run the app once: this table, not
+ * constant/model.js, is what the model settings and dataset generation read.
  *
- * Both point at THIS app rather than at the services directly. That
- * indirection is what resolves which coordinator a model belongs to - see
- * app/api/linkdout/v1 and app/api/cudawebdc/v1.
+ * cudawebDC points at THIS app rather than at the gateway directly; that
+ * indirection resolves which coordinator a model belongs to - see
+ * app/api/cudawebdc/v1.
  */
 const BUILT_IN_PROVIDERS = [
   LOCALHF_PROVIDER,
@@ -23,11 +21,6 @@ const BUILT_IN_PROVIDERS = [
     id: 'cudawebdc',
     name: 'cudawebDC cluster',
     apiUrl: 'http://127.0.0.1:1717/api/cudawebdc/v1/'
-  },
-  {
-    id: 'linkdout',
-    name: 'LinkdOut server',
-    apiUrl: 'http://127.0.0.1:1717/api/linkdout/v1/'
   },
   {
     // NVIDIA PAIR's OpenAI-compatible facade on THIS machine. PAIR accepts
@@ -39,10 +32,18 @@ const BUILT_IN_PROVIDERS = [
   }
 ];
 
+// Built-ins a later version removed. Dropped from existing databases so their
+// dead endpoints stop appearing in model settings.
+const RETIRED_PROVIDERS = ['linkdout'];
+
 export async function getLlmProviders() {
   try {
     let list = await db.llmProviders.findMany();
     if (list.length !== 0) {
+      if (list.some(p => RETIRED_PROVIDERS.includes(p.id))) {
+        await db.llmProviders.deleteMany({ where: { id: { in: RETIRED_PROVIDERS } } });
+        list = list.filter(p => !RETIRED_PROVIDERS.includes(p.id));
+      }
       const have = new Set(list.map(p => p.id));
       const missing = BUILT_IN_PROVIDERS.filter(p => !have.has(p.id));
       if (missing.length) {

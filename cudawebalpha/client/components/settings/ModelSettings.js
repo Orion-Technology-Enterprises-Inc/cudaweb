@@ -23,7 +23,8 @@ import {
   Paper,
   Tooltip,
   IconButton,
-  Chip
+  Chip,
+  Avatar
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
@@ -31,7 +32,6 @@ import ErrorIcon from '@mui/icons-material/Error';
 import { DEFAULT_MODEL_SETTINGS } from '@/constant/model';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { ProviderIcon } from '@lobehub/icons';
 import { toast } from 'sonner';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -39,6 +39,17 @@ import ScienceIcon from '@mui/icons-material/Science';
 import { useRouter } from 'next/navigation';
 import { useAtom } from 'jotai';
 import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
+
+/** A provider's initial on a colour derived from its id; no icon package needed. */
+function ProviderIcon({ provider }) {
+  const id = String(provider || '?');
+  const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
+  return (
+    <Avatar sx={{ width: 32, height: 32, fontSize: 15, bgcolor: `hsl(${hue}, 55%, 45%)` }}>
+      {id.charAt(0).toUpperCase()}
+    </Avatar>
+  );
+}
 
 export default function ModelSettings({ projectId }) {
   const { t } = useTranslation();
@@ -401,7 +412,7 @@ export default function ModelSettings({ projectId }) {
             >
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <ProviderIcon key={model.providerId} provider={model.providerId} size={32} type={'color'} />
+                  <ProviderIcon key={model.providerId} provider={model.providerId} />
                   <Box>
                     <Typography variant="subtitle1" fontWeight="bold">
                       {model.modelName ? model.modelName : t('models.unselectedModel')}
@@ -516,7 +527,7 @@ export default function ModelSettings({ projectId }) {
                     return (
                       <div {...props}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <ProviderIcon key={option.id} provider={option.id} size={32} type={'color'} />
+                          <ProviderIcon key={option.id} provider={option.id} />
                           {option.label}
                         </div>
                       </div>

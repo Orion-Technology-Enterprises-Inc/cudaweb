@@ -24,7 +24,7 @@
  * still runs the app; it simply cannot take a share of a model until it is.
  */
 
-const { spawn, spawnSync } = require("child_process");
+const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
@@ -34,15 +34,15 @@ const BLOCK_PORT = 31333;
 // route both reach it from inside this process.
 const GATEWAY_PORT = 31331;
 
-const processes = { worker: null, gateway: null, linkdout: null };
-const starting = { worker: null, gateway: null, linkdout: null };
+const processes = { worker: null, gateway: null };
+const starting = { worker: null, gateway: null };
 
 function isRunning(which) {
   return Boolean(processes[which] && !processes[which].killed);
 }
 
 /** Where the cudawebDC package lives, packaged and in development. */
-function sourceRoot() {
+function engineSourceRoot() {
   const candidates = [];
   if (process.resourcesPath) {
     candidates.push(path.join(process.resourcesPath, "cudawebDC", "src"));
@@ -54,21 +54,6 @@ function sourceRoot() {
     if (fs.existsSync(path.join(candidate, "cudawebdc", "cli", "run_server.py"))) {
       return candidate;
     }
-  }
-  return null;
-}
-
-/** Where the LinkdOut service lives, packaged and in development. */
-function linkdoutRoot() {
-  const candidates = [];
-  if (process.resourcesPath) {
-    candidates.push(path.join(process.resourcesPath, "linkdout"));
-  }
-  candidates.push(path.resolve(__dirname, "..", "..", "..", "linkdout-backend"));
-  candidates.push(path.resolve(__dirname, "..", "..", "linkdout-backend"));
-
-  for (const candidate of candidates) {
-    if (fs.existsSync(path.join(candidate, "main.py"))) return candidate;
   }
   return null;
 }
@@ -89,101 +74,36 @@ function modelRoots(app) {
   return getDownloadedModelRoots(app.getPath("userData")).join(path.delimiter);
 }
 
-/**
- * Any Python 3 on this machine, for a service that only needs the standard
- * library.
- *
- * The bundled runtime is preferred when its interpreter exists - not when its
- * PACKAGES are ready, which is a different and much slower question. Falling
- * back to a system Python is safe here precisely because the caller has
- * declared it needs nothing installed.
- */
-function anyPython() {
-  const candidates = [];
-  try {
-    const { getRuntimePythonPath } = require("./runtime-manager");
-    const runtimePython = getRuntimePythonPath();
-    if (runtimePython && fs.existsSync(runtimePython)) candidates.push(runtimePython);
-  } catch (_) {
-    /* runtime manager unavailable; a system interpreter will do */
-  }
-
-  candidates.push(
-    ...(process.platform === "win32" ? ["python.exe", "py.exe", "python"] : ["python3", "python"]),
-  );
-
-  for (const candidate of candidates) {
-    try {
-      const probe = spawnSync(candidate, ["-c", "import sys; print(sys.version_info[0])"], {
-        encoding: "utf8",
-        timeout: 10000,
-        windowsHide: true,
-      });
-      if (probe.status === 0 && String(probe.stdout).trim() === "3") return candidate;
-    } catch (_) {
-      /* not this one */
-    }
-  }
-  return null;
-}
-
-/**
- * Start one of the swarm processes.
- *
- * `requiresRuntime` is the important argument. The block server and the
- * gateway genuinely need the ML runtime - torch, the model code - so they wait
- * for it. LinkdOut does NOT: it is standard library only, deliberately, and
- * that is the whole reason it can run on the machine of the person who owns
- * the server. Making it wait for a torch install to validate meant that on a
- * machine where the runtime was still provisioning, or where validation timed
- * out, the LinkdOut tab reported the service unreachable - for a service that
- * had no reason to be waiting at all.
- */
-function launch(
-  which,
-  args,
-  { app, env = {}, cwd = null, pythonPathRoot = null, requiresRuntime = true },
-) {
+/** Start one of the swarm processes once the ML runtime is ready. */
+function launch(which, args, { app }) {
   if (isRunning(which)) return Promise.resolve({ started: true, reason: "already running" });
   if (starting[which]) return starting[which];
 
   starting[which] = (async () => {
     try {
-      let pythonPath;
+      const { getRuntimePythonPath } = require("./runtime-manager");
+      const { runtimeReady } = require("./runtime-gate");
 
-      if (requiresRuntime) {
-        const { getRuntimePythonPath } = require("./runtime-manager");
-        const { runtimeReady } = require("./runtime-gate");
-
-        // Through the shared gate, not a check of its own: this is asked by the
-        // coordinator, the block server and the gateway, and each check spawns a
-        // torch import that costs tens of seconds.
-        if (!(await runtimeReady())) {
-          return { started: false, reason: "python runtime not ready yet" };
-        }
-
-        pythonPath = getRuntimePythonPath();
-        if (!pythonPath || !fs.existsSync(pythonPath)) {
-          return { started: false, reason: "runtime python not found" };
-        }
-      } else {
-        pythonPath = anyPython();
-        if (!pythonPath) {
-          return { started: false, reason: "no Python 3 interpreter found on this machine" };
-        }
+      // Through the shared gate: each check spawns a torch import that costs
+      // tens of seconds.
+      if (!(await runtimeReady())) {
+        return { started: false, reason: "python runtime not ready yet" };
       }
 
-      const root = pythonPathRoot || sourceRoot();
+      const pythonPath = getRuntimePythonPath();
+      if (!pythonPath || !fs.existsSync(pythonPath)) {
+        return { started: false, reason: "runtime python not found" };
+      }
+
+      const root = engineSourceRoot();
       if (!root) return { started: false, reason: "package not found in this build" };
 
       const child = spawn(pythonPath, args, {
-        cwd: cwd || undefined,
         env: {
           ...process.env,
           PYTHONPATH: root,
           PYTHONUNBUFFERED: "1",
           CUDAWEB_MODEL_ROOTS: modelRoots(app),
-          ...env,
         },
         stdio: ["ignore", "pipe", "pipe"],
         windowsHide: true,
@@ -258,72 +178,17 @@ function startGateway(app, options = {}) {
   );
 }
 
-// Where LinkdOut listens, on loopback. The app proxies /api/linkdout/* to it,
-// which is also what keeps it off the network: LinkdOut holds an organization's
-// roster and its invite codes, and nothing about it wants to be reachable from
-// outside this machine unless someone deliberately hosts it.
-const LINKDOUT_PORT = 8100;
-
-/**
- * The LinkdOut service, on this machine.
- *
- * Started like the coordinator, for the same reason: an org owner should be
- * able to create a server without first running a command in a terminal. It
- * imports only the standard library, so it needs nothing the runtime does not
- * already have - which is precisely why it was written that way.
- */
-function startLinkdOut(app, options = {}) {
-  const port = options.port || LINKDOUT_PORT;
-  const root = linkdoutRoot();
-  if (!root) {
-    return Promise.resolve({ started: false, reason: "linkdout package not found in this build" });
-  }
-
-  process.env.LINKDOUT_API_URL =
-    process.env.LINKDOUT_API_URL || `http://127.0.0.1:${port}/api/v1`;
-
-  const dbPath = path.join(app.getPath("userData"), "linkdout", "linkdout.db");
-
-  return launch(
-    "linkdout",
-    [
-      path.join(root, "main.py"),
-      "--host", "127.0.0.1",
-      "--port", String(port),
-      "--db", dbPath,
-    ],
-    {
-      app,
-      cwd: root,
-      pythonPathRoot: root,
-      // Standard library only - see linkdout-backend/app/store.py. It must not
-      // wait behind a torch install it will never import.
-      requiresRuntime: false,
-      env: {
-        // The control plane identities are borrowed from, matching what the
-        // rest of the app signs in against.
-        LINKDOUT_ALPHAWEB_API:
-          process.env.LINKDOUT_ALPHAWEB_API ||
-          process.env.NEXT_PUBLIC_API_URL ||
-          "https://api.alphaweb.space/api/v1",
-      },
-    },
-  );
-}
-
 let supervisor = null;
 
 /**
- * Keep all three up, for as long as the app runs.
+ * Keep both up, for as long as the app runs.
  *
  * Two failures this has to survive, and they are different. On a fresh install
  * the Python runtime is minutes away, so a single attempt at launch means a
  * machine that booted too early contributes nothing for the rest of the
  * session. And a process that starts and then DIES - killed, crashed, or shut
  * down with a machine that went to sleep - has to be brought back, which is
- * why this no longer stops watching once everything has been up once. A
- * LinkdOut that exited an hour ago is indistinguishable, from the tab, from
- * one that never started.
+ * why this keeps watching after everything has been up once.
  */
 function superviseSwarm(app, options = {}, intervalMs = 20000) {
   if (supervisor) return;
@@ -336,11 +201,8 @@ function superviseSwarm(app, options = {}, intervalMs = 20000) {
       isRunning("gateway")
         ? { started: true, reason: "already running" }
         : startGateway(app, options),
-      isRunning("linkdout")
-        ? { started: true, reason: "already running" }
-        : startLinkdOut(app, options),
     ]);
-    const names = ["block server", "gateway", "linkdout"];
+    const names = ["block server", "gateway"];
     for (const [index, result] of results.entries()) {
       if (!result.started) console.log(`[swarm] ${names[index]} not started yet: ${result.reason}`);
     }
@@ -360,7 +222,7 @@ function superviseSwarm(app, options = {}, intervalMs = 20000) {
       });
       if (up !== everythingUp) {
         everythingUp = up;
-        if (up) console.log("[swarm] block server, gateway and linkdout are all up");
+        if (up) console.log("[swarm] block server and gateway are up");
       }
       schedule(up ? IDLE_INTERVAL_MS : intervalMs);
     }, delay);
@@ -382,7 +244,7 @@ function stopSwarm() {
     clearTimeout(supervisor);
     supervisor = null;
   }
-  for (const which of ["worker", "gateway", "linkdout"]) {
+  for (const which of Object.keys(processes)) {
     if (!isRunning(which)) continue;
     try {
       processes[which].kill();
@@ -394,9 +256,9 @@ function stopSwarm() {
 }
 
 module.exports = {
+  engineSourceRoot,
   startBlockServer,
   startGateway,
-  startLinkdOut,
   superviseSwarm,
   stopSwarm,
   isRunning,

@@ -7,13 +7,12 @@ import { useEffect, useMemo, useState } from 'react';
  *
  * They used to be three invented ones - Documents, Images, Archives - with
  * invented file counts, so the tab presented a filing system that did not
- * exist and could not be opened. These three are real: each is a directory the
- * app writes to when a file arrives in Messages, is downloaded from a LinkdOut
- * feed, or a chat is saved. See lib/files/library.js.
+ * exist and could not be opened. These are real: each is a directory the app
+ * writes to when a file arrives in Messages or a chat is saved. See
+ * lib/files/library.js.
  */
 const LIBRARY_FOLDERS = [
   { id: 'messages', name: 'From Messages', parentId: null, path: '/Messages', children: [] },
-  { id: 'linkdout', name: 'From LinkdOut', parentId: null, path: '/LinkdOut', children: [] },
   { id: 'chats', name: 'Saved chats', parentId: null, path: '/Saved chats', children: [] }
 ];
 

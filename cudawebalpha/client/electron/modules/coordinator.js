@@ -90,24 +90,6 @@ function ensureAdminToken(app) {
   return token;
 }
 
-/** Where the coordinator package lives, packaged and in development. */
-function coordinatorSourceRoot() {
-  const candidates = [];
-  if (process.resourcesPath) {
-    // extraResources copies ../cudawebDC to resources/cudawebDC
-    candidates.push(path.join(process.resourcesPath, "cudawebDC", "src"));
-  }
-  candidates.push(path.resolve(__dirname, "..", "..", "..", "cudawebDC", "src"));
-  candidates.push(path.resolve(__dirname, "..", "..", "cudawebDC", "src"));
-
-  for (const candidate of candidates) {
-    if (fs.existsSync(path.join(candidate, "cudawebdc", "cli", "run_coordinator.py"))) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
 function isRunning() {
   return Boolean(coordinatorProcess && !coordinatorProcess.killed);
 }
@@ -141,7 +123,7 @@ async function startCoordinator(options = {}) {
         return { started: false, reason: "runtime python not found" };
       }
 
-      const sourceRoot = coordinatorSourceRoot();
+      const sourceRoot = require("./swarm").engineSourceRoot();
       if (!sourceRoot) {
         return { started: false, reason: "cudawebDC package not found in this build" };
       }
@@ -318,5 +300,4 @@ module.exports = {
   getReachability,
   stopCoordinator,
   isRunning,
-  coordinatorSourceRoot,
 };

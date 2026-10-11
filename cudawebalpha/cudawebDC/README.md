@@ -1,36 +1,43 @@
 # cudawebDC
 
-**CudaWeb Distributed Core** — the distributed inference and fine-tuning engine
-behind CudaWeb.
+**CudaWeb Distributed Core** — the engine that splits one open-weight
+transformer's layers across enrolled NVIDIA machines and serves the assembled
+model over an OpenAI-compatible API.
 
-This package is the CUDA/PyTorch counterpart to CudaWeb's MLX engine. It splits
-open-weight transformer models into per-layer *blocks*, spreads those blocks
-across enrolled Linux and Windows machines with NVIDIA GPUs, and serves the
-assembled model over an OpenAI-compatible endpoint on the customer's own
-network.
+The desktop app ships `src/` only and runs it with `PYTHONPATH=src` from the
+runtime venv; nothing here is pip-installed. See
+`engineering overview/04 Distributed inference (cudawebDC).txt` for the design.
 
-## Status
+## Processes
 
-Scaffold only. No component below is implemented. Every module carries a
-docstring stating its intended responsibility and the design document that
-specifies it. See `../00-INDEX.txt` for the full technology plan.
+Each is started and supervised by the app (`electron/modules/coordinator.js`,
+`electron/modules/swarm.js`) and binds loopback; the app forwards to it.
+
+| Entry point | Port | Role |
+| --- | --- | --- |
+| `cli/run_coordinator.py` | 31329 | Membership, enrollment, placement of layer spans, jobs |
+| `cli/run_server.py` | 31333 | Block server: holds this machine's layer span in VRAM |
+| `cli/run_gateway.py` | 31331 | OpenAI API: tokenizer, embeddings, LM head, sampling; walks each token through the block servers |
 
 ## Layout
 
     src/cudawebdc/
-      cli/        entry points: coordinator, server (worker), gateway
-      client/     the side that assembles a model from remote blocks
-      server/     the side that holds blocks in VRAM and executes them
-      models/     per-architecture adapters (llama, qwen, mistral, ...)
-      utils/      shared plumbing
-    tests/        correctness, including exact-match against a reference run
-    benchmarks/   forward, inference, and training benchmarks
-    examples/     end-to-end usage demos
+      cli/            the three entry points above
+      coordinator/    registry (nodes, codes, tokens), placement, jobs, HTTP service
+      server/         backend.py (load a span, run it), handler.py (HTTP)
+      gateway/        runtime.py (session across block servers), service.py (HTTP)
+      client/         inference_session.py, remote_generation.py - used by the gateway
+      models/         auto.py (architecture detection), checkpoint.py (span-only loading)
+      constants.py, data_structures.py, model_store.py, net_address.py
+    tests/            CPU tests against tiny random models
+
+## Tests
+
+From this directory, with the runtime venv's Python plus pytest:
+
+    PYTHONPATH=src python -m pytest -q tests
 
 ## Provenance
 
-The directory layout deliberately parallels the Petals project, which is the
-best-known prior art for BitTorrent-style distributed transformer inference,
-so that anyone who has read that work can navigate this one. **No Petals or
-hivemind code is used, vendored, or depended on.** See `STRUCTURE-MAP.txt` for
-the layout mapping and `../17-clean-room-policy.txt` for the rule.
+The original layout paralleled the Petals project. **No Petals or hivemind code
+is used, vendored, or depended on.**

@@ -44,5 +44,3 @@ OPERATIONAL
   - Windows firewall rules are per program path; moved copies get blocked.
   - Installer is unelevated; its netsh rules often fail and the per-program
     prompt is what actually opens inbound access.
-  - The project is not under version control; changes are tracked by hand.
-    Recommend putting cudawebalpha under git before further work.

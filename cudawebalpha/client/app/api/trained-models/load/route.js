@@ -17,31 +17,10 @@ const execAsync = promisify(exec);
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-// Find Python executable using unified utility
 function getPythonExecutable() {
-  const backendPath = path.join(process.cwd(), '..', 'backend');
-  const clientPythonPath = path.join(process.cwd(), 'python');
-  
-  // Check backend venv first
-  const backendVenvPython = path.join(backendPath, 'venv', 'bin', 'python3');
-  const backendVenvPythonWin = path.join(backendPath, 'venv', 'Scripts', 'python.exe');
-  
-  // Check client python venv
-  const clientVenvPython = path.join(clientPythonPath, 'venv', 'bin', 'python3');
-  const clientVenvPythonWin = path.join(clientPythonPath, 'venv', 'Scripts', 'python.exe');
-  
-  // Use unified Python detection
-  const pythonInfo = findPythonExecutable(
-    clientVenvPython || backendVenvPython,
-    clientVenvPythonWin || backendVenvPythonWin
-  );
-  
-  if (pythonInfo.cmd && !pythonInfo.error) {
-    return pythonInfo.cmd;
-  }
-  
-  // Fallback to system python3 (will be validated by execAsync)
-  return 'python3';
+  const { cmd, error } = findPythonExecutable();
+  if (!cmd || error) throw new Error(error || 'Python not found');
+  return cmd;
 }
 
 /**

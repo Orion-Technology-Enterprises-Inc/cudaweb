@@ -4,7 +4,6 @@ CUDAWEB ENGINEERING OVERVIEW
 Version described: cudaweb 2.4.0 (September 2026)
 Source of truth:   Desktop\cudaweb\cudawebalpha\client     (desktop app)
                    Desktop\cudaweb\cudawebalpha\cudawebDC  (distributed engine)
-                   Desktop\cudaweb\cudawebalpha\linkdout-backend
                    Desktop\cudaweb\cudawebalphaL           (Linux build workspace)
 
 These documents are written for two audiences: engineers assessing the
@@ -27,7 +26,7 @@ DOCUMENTS
   08  NVIDIA PAIR integration              cudaweb as a PAIR engine and client
   09  LLM providers and the OpenAI API     how anything talks to a model
   10  Datasets, fine-tuning and export     documents -> dataset -> LoRA -> GGUF/Ollama
-  11  LinkdOut                             shared servers, invites, profiles
+  11  (retired - LinkdOut was removed in 2.4.1)
   12  Documents and peer file transfer     no cloud storage, by design
   13  Build and packaging                  Windows installer, Linux deb/AppImage, arm64
   14  Linux and DGX Spark                  everything specific to Linux
@@ -73,10 +72,10 @@ THE PIECES, AND HOW THEY TALK
    |  node heartbeat, power guard, download manager, runtime supervisor    |
    +----------+-------------------+-------------------+--------------------+
               |                   |                   |
-       python coordinator   python block server   python gateway     python LinkdOut
-       127.0.0.1:31329      127.0.0.1:31333       127.0.0.1:31331    127.0.0.1:8100
-       (membership,         (this machine's       (tokenizer, LM     (servers, invites,
-        placement)           share of layers)      head, sampling)    feed, profiles)
+       python coordinator   python block server   python gateway
+       127.0.0.1:31329      127.0.0.1:31333       127.0.0.1:31331
+       (membership,         (this machine's       (tokenizer, LM
+        placement)           share of layers)      head, sampling)
 
    Other machines reach this one ONLY on 1717 (data) and 31330 (coordinator).
    Everything Python binds loopback; the app forwards to it. See 05.

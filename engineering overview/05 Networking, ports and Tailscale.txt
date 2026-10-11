@@ -7,13 +7,12 @@ PORTS
   Port   Bound to        Process               Reached by    Carries
   -----  --------------  --------------------  ------------  ------------------------------
   1717   0.0.0.0         cudaweb (Next)        peers + UI    UI, API, block traffic,
-                                                             documents, LinkdOut invites
+                                                             documents
   31330  0.0.0.0         cudaweb (proxy)       members       coordinator (-> 31329)
   31329  127.0.0.1       python coordinator    the app       membership, placement
   31331  127.0.0.1       python gateway        the app       OpenAI API for split models
   31333  127.0.0.1       python block server   the app       this machine's layers
   31334  127.0.0.1       cudaweb (PAIR engine) NVIDIA PAIR   see 08
-  8100   127.0.0.1       python LinkdOut       the app       see 11
   8765   127.0.0.1 (ON THE ROBOT)  robot agent  robot software  see 17; robots call the
                                                              host on 1717 and open no port
 

@@ -7,8 +7,8 @@
  * localStore.js is content-addressed - bytes live at a path derived from their
  * SHA-256, which is exactly right for peer transfer (idempotent, verifiable,
  * deduplicated) and useless for browsing. Nobody opens File Management looking
- * for `a3/a3f9c2...`. So a file that arrives in a message, or is downloaded
- * from a LinkdOut feed, or is a chat somebody saved, ALSO gets a copy here
+ * for `a3/a3f9c2...`. So a file that arrives in a message, or is a chat
+ * somebody saved, ALSO gets a copy here
  * under its own name, filed by where it came from.
  *
  * A copy rather than a move: the content store is what the transfer path
@@ -22,11 +22,10 @@ import path from 'path';
 import { documentDir } from './localStore';
 
 /** The sources a file can come from. Anything else is refused. */
-export const SOURCES = ['messages', 'linkdout', 'chats'];
+export const SOURCES = ['messages', 'chats'];
 
 export const SOURCE_LABELS = {
   messages: 'From Messages',
-  linkdout: 'From LinkdOut',
   chats: 'Saved chats'
 };
 

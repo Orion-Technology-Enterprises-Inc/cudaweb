@@ -3,9 +3,8 @@ import { NextResponse } from 'next/server';
 /**
  * Files this app received or produced, kept so they can be found again.
  *
- * Three sources, and they are the reason this exists: an attachment someone
- * sent in Messages, a file downloaded from a LinkdOut feed, and a saved chat.
- * All three used to end up somewhere the app could not show - inside a
+ * Two sources, and they are the reason this exists: an attachment someone
+ * sent in Messages and a saved chat. Both used to end up somewhere the app could not show - inside a
  * content-addressed store keyed by SHA-256, or in the browser's downloads
  * folder - so File Management had nothing real to list and was showing
  * invented folders instead.

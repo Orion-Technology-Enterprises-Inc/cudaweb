@@ -83,8 +83,8 @@ class BlockRequestHandler(BaseHTTPRequestHandler):
 
         HTTP/1.1 keep-alive means one connection carries many requests, and the
         cache below is per REQUEST. Clearing it here rather than trusting every
-        handler to is the same discipline the coordinator and LinkdOut arrived
-        at after the identical bug bit both of them.
+        handler to is the same discipline the coordinator arrived at after the
+        identical bug bit it.
         """
         self._body_cache = b""
         return super().handle_one_request()
@@ -121,8 +121,8 @@ class BlockRequestHandler(BaseHTTPRequestHandler):
         previous one's JSON. It presents as a 501, or a connection abort, or an
         intermittently failing test, and never as what it is.
 
-        The same defect has already been found and fixed in the coordinator and
-        in LinkdOut. Every early return below - 401, 404, 400 - is one of the
+        The same defect has already been found and fixed in the coordinator.
+        Every early return below - 401, 404, 400 - is one of the
         handlers that would have had it.
         """
         length = int(self.headers.get("Content-Length") or 0)

@@ -23,7 +23,7 @@ source as declared in package.json: AGPL-3.0.
     profile, containing PyTorch, Hugging Face libraries and related packages
     (downloaded from pypi.org and download.pytorch.org).
   - Background processes started by the application: coordinator, block
-    server, gateway and LinkdOut service (see 04, 11). They stop when the
+    server and gateway (see 04). They stop when the
     application quits.
   - A local SQLite database and local files (models, datasets, documents,
     logs) under the user's profile. See 07, 12, 15.

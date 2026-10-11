@@ -10,9 +10,6 @@ allowBuilds:
   prisma: true
   sharp: true
 
-minimumReleaseAgeExclude:
-  - antd@6.6.1
-
 # Exactly one sharp in the tree.
 #
 # pdf2md-js asks for sharp ^0.33.1 and the app for ^0.35.3, so pnpm installed

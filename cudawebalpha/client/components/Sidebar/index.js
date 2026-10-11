@@ -40,7 +40,6 @@ import Link from 'next/link';
 import Logo from '../Navbar/Logo';
 import MemoryIcon from '@mui/icons-material/Memory';
 import PsychologyIcon from '@mui/icons-material/Psychology';
-import PublicIcon from '@mui/icons-material/Public';
 import SchoolIcon from '@mui/icons-material/School';
 import WorkIcon from '@mui/icons-material/Work';
 import { useTranslation } from 'react-i18next';
@@ -138,17 +137,6 @@ const NAV_ITEMS = {
       getPath: () => "/omniverse",
       isActive: (pathname) => pathname.startsWith("/omniverse"),
       comingSoon: false,
-    },
-    {
-      icon: PublicIcon,
-      label: "LinkdOut",
-      getPath: () => "/linkdout",
-      isActive: (pathname) => pathname.startsWith("/linkdout"),
-      comingSoon: false,
-      // Open to every account level. What a person can DO there depends on
-      // whether they are an org admin, org user, personal pro or personal -
-      // and that is decided by the control plane when the page loads, not by
-      // hiding the tab.
     },
     {
       icon: GroupsIcon,

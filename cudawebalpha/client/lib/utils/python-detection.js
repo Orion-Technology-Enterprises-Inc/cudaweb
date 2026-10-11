@@ -123,8 +123,15 @@ function findPythonExecutable(
     }
   }
 
-  // 0. Check runtime Python first (highest priority) - only in Electron context
-  // This checks bundled venv first, then runtime venv
+  // 0. The runtime venv the main process exported. Next routes run in-process
+  // but cannot load runtime-manager through webpack, so without this they fell
+  // through to a system Python that has no torch.
+  const exportedRuntime = process.env.CUDAWEB_RUNTIME_PYTHON_PATH;
+  if (exportedRuntime && fs.existsSync(exportedRuntime)) {
+    candidates.push({ cmd: exportedRuntime, source: "runtime venv" });
+  }
+
+  // Then ask runtime-manager directly when it can be loaded (Electron main).
   try {
     // Only check runtime in Electron context (where runtime-manager is available)
     // Use getRuntimeManager() so webpack doesn't see require(expression) and warn

@@ -57,17 +57,6 @@ const PRESETS = [
     port: 1717,
     path: '/api/cudawebdc/v1'
   },
-  // A LinkdOut server's model, served by the gateway on this machine pointed
-  // at that server's coordinator. Same protocol as the entry above; what
-  // differs is WHOSE machines answer, which is why it is a separate endpoint
-  // rather than a second model on the first one.
-  {
-    id: 'linkdout',
-    name: 'LinkdOut server (shared model)',
-    host: 'http://127.0.0.1',
-    port: 1717,
-    path: '/api/linkdout/v1'
-  },
   // NVIDIA PAIR's OpenAI-compatible router on this machine. Loopback only by
   // PAIR's design; it carries the request to a paired PC or DGX Spark.
   { id: 'pair', name: 'NVIDIA PAIR (router)', host: 'http://127.0.0.1', port: 1234, path: '/v1' },

@@ -28,14 +28,11 @@ import GroupsIcon from '@mui/icons-material/Groups';
 import VpnKeyIcon from '@mui/icons-material/VpnKey';
 import MemoryIcon from '@mui/icons-material/Memory';
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
-import ShieldIcon from '@mui/icons-material/Shield';
-import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import StarIcon from '@mui/icons-material/Star';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/useAuth';
-import { PROFILE_FIELDS } from '@/lib/linkdout/profile';
 
 const GB = 1024 ** 3;
 
@@ -47,14 +44,9 @@ function roleChip(role) {
 }
 
 export default function OrganizationPage() {
-  const { isOrgAdmin, orgRole, user, loading: authLoading } = useAuth();
+  const { isOrgAdmin, orgRole, loading: authLoading } = useAuth();
 
   const [data, setData] = useState(null);
-  const [admins, setAdmins] = useState(null);
-  // Profiles members have written about themselves and nobody has vouched for.
-  // Kept here as well as in LinkdOut because this is where an admin already
-  // comes to act on their organization's people.
-  const [pendingProfiles, setPendingProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -81,74 +73,14 @@ export default function OrganizationPage() {
     }
   }, []);
 
-  /**
-   * Who administers cudaweb for this organization.
-   *
-   * Held by cudaweb itself, not by the control plane. Being a cudaweb
-   * administrator decides what someone may do IN the app - approve nodes,
-   * confirm profiles, create LinkdOut servers, moderate a feed. It is not an
-   * organization role, and granting it does not change seats, billing, or who
-   * belongs to the organization.
-   */
-  const loadAdmins = useCallback(async () => {
-    try {
-      const res = await fetch('/api/linkdout/org/admins', {
-        headers: authHeader(),
-        cache: 'no-store'
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setAdmins(await res.json());
-    } catch (err) {
-      // LinkdOut is a separate service and may not be up. The rest of this
-      // page is still worth showing.
-      setAdmins({ admins: [], may_grant: false, unavailable: err.message });
-    }
-  }, []);
-
-  const loadPendingProfiles = useCallback(async () => {
-    try {
-      const res = await fetch('/api/linkdout/profiles/pending', {
-        headers: authHeader(),
-        cache: 'no-store'
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setPendingProfiles(data.profiles || []);
-    } catch (_) {
-      // LinkdOut may not be up; the rest of this page still works.
-      setPendingProfiles([]);
-    }
-  }, []);
-
-  const approveProfile = async (entry) => {
-    const label = entry.display_name || entry.email || `user ${entry.user_id}`;
-    try {
-      const res = await fetch(`/api/linkdout/profiles/${entry.user_id}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeader() },
-        body: JSON.stringify({})
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      setPendingProfiles((prev) => prev.filter((p) => p.user_id !== entry.user_id));
-      toast.success(`${label}'s profile confirmed`);
-    } catch (err) {
-      toast.error(`Could not confirm ${label}: ${err.message}`);
-    }
-  };
-
   useEffect(() => {
     load();
-    loadAdmins();
-    loadPendingProfiles();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);
-  }, [load, loadAdmins, loadPendingProfiles]);
+  }, [load]);
 
-  // Every hook this component uses lives above the early returns below.
-  // React requires the same hooks in the same order on each render, and
-  // administrator access can now arrive after mount - so a render that
-  // returned early must not be followed by one that calls more hooks.
+  // Every hook this component uses lives above the early returns below:
+  // React requires the same hooks in the same order on each render.
   const [mintedCode, setMintedCode] = useState(null);
   const [codeNote, setCodeNote] = useState('');
   const [minting, setMinting] = useState(false);
@@ -209,33 +141,6 @@ export default function OrganizationPage() {
     }
   };
 
-  const setCudawebAdmin = async (member, grant) => {
-    const label = member.username || member.email || member.id;
-    const question = grant
-      ? `Make ${label} a cudaweb administrator? They will be able to approve nodes, confirm profiles, and create LinkdOut servers. This does not change seats or billing.`
-      : `Remove ${label}'s cudaweb administrator access?`;
-    if (!window.confirm(question)) return;
-
-    const id = member.user_id ?? member.id;
-    try {
-      const res = await fetch(`/api/linkdout/org/admins/${encodeURIComponent(id)}`, {
-        method: grant ? 'POST' : 'DELETE',
-        headers: { 'Content-Type': 'application/json', ...authHeader() },
-        ...(grant
-          ? { body: JSON.stringify({ email: member.email, display_name: member.username }) }
-          : {})
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      toast.success(
-        grant ? `${label} is now a cudaweb administrator` : `${label} is no longer an administrator`
-      );
-      loadAdmins();
-    } catch (err) {
-      toast.error(`Could not change ${label}: ${err.message}`);
-    }
-  };
-
   if (authLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
@@ -250,10 +155,9 @@ export default function OrganizationPage() {
     return (
       <Container maxWidth="md" sx={{ py: 6 }}>
         <Alert severity="warning">
-          <AlertTitle>cudaweb administrators only</AlertTitle>
-          Your role in this organization is <strong>{orgRole || 'member'}</strong>, and nobody has
-          granted you cudaweb administrator access. Node approval and shard assignment are handled
-          by an administrator — any of them can grant it to you from this tab.
+          <AlertTitle>Organization admins only</AlertTitle>
+          Your role in this organization is <strong>{orgRole || 'member'}</strong>. Node approval
+          and shard assignment are handled by the organization&apos;s owner and admins.
         </Alert>
       </Container>
     );
@@ -261,9 +165,6 @@ export default function OrganizationPage() {
 
   const org = data?.org;
   const members = data?.members || [];
-  const grantedAdmins = new Set((admins?.admins || []).map((a) => a.user_id));
-  const adminsReady = Boolean(admins) && !admins.unavailable;
-  const canGrant = Boolean(admins?.may_grant);
 
   const mintMemberCode = async () => {
     setMintingMember(true);
@@ -684,114 +585,10 @@ export default function OrganizationPage() {
 
       <Divider sx={{ mb: 3 }} />
 
-      {/* --- LinkdOut profiles waiting on this admin ---
-          What somebody wrote about themselves is not shown to anyone else
-          until an admin has vouched for it, and this is where that decision
-          gets made: the whole entry is on screen, so confirming is a judgement
-          about content rather than a name and a button. */}
-      {pendingProfiles.length > 0 && (
-        <>
-          <Typography variant="overline" color="text.secondary">
-            Profiles awaiting your approval ({pendingProfiles.length})
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            These people have described themselves in LinkdOut. Until you confirm an entry, nobody
-            else sees it and it does not appear on their Profile tab.
-          </Typography>
-          <Stack spacing={1.5} sx={{ mb: 3 }}>
-            {pendingProfiles.map((entry) => (
-              <Card variant="outlined" key={entry.user_id} sx={{ p: 2 }}>
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-                  <Typography variant="subtitle2">
-                    {entry.display_name || entry.email || `user ${entry.user_id}`}
-                  </Typography>
-                  {entry.email && entry.display_name && (
-                    <Typography variant="caption" color="text.secondary">
-                      {entry.email}
-                    </Typography>
-                  )}
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    color={entry.is_update ? 'warning' : 'default'}
-                    label={entry.is_update ? 'Updated' : 'New'}
-                  />
-                  <Box sx={{ flexGrow: 1 }} />
-                  <Button
-                    size="small"
-                    variant="contained"
-                    startIcon={<CheckCircleIcon />}
-                    onClick={() => approveProfile(entry)}
-                  >
-                    Approve
-                  </Button>
-                </Stack>
-
-                {PROFILE_FIELDS.filter(
-                  ({ key }) =>
-                    (entry[key] || []).length > 0 || (entry.confirmed?.[key] || []).length > 0
-                ).map(({ key, label }) => {
-                  const proposed = entry[key] || [];
-                  const was = entry.confirmed?.[key] || [];
-                  const changed =
-                    was.length !== proposed.length || was.some((v, i) => v !== proposed[i]);
-                  return (
-                    <Box key={key} sx={{ mb: 0.75 }}>
-                      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap alignItems="center">
-                        <Typography variant="caption" color="text.secondary" sx={{ minWidth: 140 }}>
-                          {label}
-                        </Typography>
-                        {proposed.length > 0 ? (
-                          proposed.map((value) => (
-                            <Chip
-                              key={value}
-                              size="small"
-                              variant="outlined"
-                              color={changed ? 'primary' : 'default'}
-                              label={value}
-                            />
-                          ))
-                        ) : (
-                          <Typography variant="caption" color="text.secondary">
-                            (cleared)
-                          </Typography>
-                        )}
-                      </Stack>
-                      {changed && was.length > 0 && (
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          display="block"
-                          sx={{ pl: '140px' }}
-                        >
-                          was: {was.join(', ')}
-                        </Typography>
-                      )}
-                    </Box>
-                  );
-                })}
-              </Card>
-            ))}
-          </Stack>
-        </>
-      )}
-
       {/* --- members --- */}
       <Typography variant="overline" color="text.secondary">
         Members {org?.seats ? `(${members.length} of ${org.seats} seats)` : ''}
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        <strong>Organization</strong> is membership — seats and billing, set where the
-        organization is managed. <strong>cudaweb</strong> is what someone may do in this app:
-        approve nodes, confirm profiles, create LinkdOut servers, and moderate their feeds.
-        Granting it here changes nothing about seats or billing.
-      </Typography>
-      {admins?.unavailable && (
-        <Alert severity="info" sx={{ mb: 1 }}>
-          cudaweb administrators could not be read ({admins.unavailable}). The LinkdOut service
-          keeps them, and it starts with the app.
-        </Alert>
-      )}
       {data?.membersError ? (
         <Alert severity="warning" sx={{ mt: 1 }}>
           Could not load members — {data.membersError}
@@ -803,22 +600,21 @@ export default function OrganizationPage() {
               <TableRow>
                 <TableCell>Member</TableCell>
                 <TableCell>Email</TableCell>
-                <TableCell>Organization</TableCell>
-                <TableCell>cudaweb</TableCell>
+                <TableCell>Role</TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {loading && members.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                  <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
                     <CircularProgress size={24} />
                   </TableCell>
                 </TableRow>
               )}
               {!loading && members.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                  <TableCell colSpan={4} align="center" sx={{ py: 4 }}>
                     <Typography variant="body2" color="text.secondary">
                       No members returned by the control plane.
                     </Typography>
@@ -827,72 +623,13 @@ export default function OrganizationPage() {
               )}
               {members.map((m) => {
                 const id = m.user_id ?? m.id;
-                const orgRoleOf = String(m.role || '').toLowerCase();
-                const rowIsOwner = orgRoleOf === 'owner';
-                const isSelf = id === user?.id;
-                const active = m.is_active !== 0 && m.is_active !== false;
-
-                // Granted here, in cudaweb. Separate from the organization
-                // role beside it: the owner and any control-plane admin
-                // already administer cudaweb without a grant, and a grant
-                // never changes what the organization says about anybody.
-                const granted = grantedAdmins.has(id);
-                const inherits = rowIsOwner || orgRoleOf === 'admin';
-                const administers = granted || inherits;
-
-                const blocked = !adminsReady
-                  ? 'cudaweb administrators are not loaded'
-                  : !canGrant
-                    ? 'Only a cudaweb administrator can change this'
-                    : isSelf
-                      ? 'You cannot change your own access'
-                      : inherits && !granted
-                        ? 'This account administers cudaweb through its organization role, which is not changed here'
-                        : !granted && !active
-                          ? 'This account is not active yet'
-                          : null;
-
+                const rowIsOwner = String(m.role || '').toLowerCase() === 'owner';
                 return (
                   <TableRow key={id} hover>
                     <TableCell>{m.username || m.name || '—'}</TableCell>
                     <TableCell>{m.email || '—'}</TableCell>
                     <TableCell>{roleChip(m.role)}</TableCell>
-                    <TableCell>
-                      {administers ? (
-                        <Chip
-                          size="small"
-                          icon={<ShieldIcon />}
-                          color="secondary"
-                          variant={granted ? 'filled' : 'outlined'}
-                          label={granted ? 'admin' : 'admin (by org role)'}
-                        />
-                      ) : (
-                        <Chip size="small" variant="outlined" label="standard" />
-                      )}
-                    </TableCell>
                     <TableCell align="right">
-                      <Tooltip
-                        title={
-                          blocked ||
-                          (granted
-                            ? 'Remove cudaweb administrator access'
-                            : 'Make a cudaweb administrator')
-                        }
-                      >
-                        <span>
-                          <IconButton
-                            size="small"
-                            disabled={Boolean(blocked)}
-                            onClick={() => setCudawebAdmin(m, !granted)}
-                          >
-                            {granted ? (
-                              <ShieldIcon fontSize="small" color="secondary" />
-                            ) : (
-                              <ShieldOutlinedIcon fontSize="small" />
-                            )}
-                          </IconButton>
-                        </span>
-                      </Tooltip>
                       {/* The backend refuses to remove an owner; disable rather
                           than let the click fail. */}
                       <Tooltip title={rowIsOwner ? 'The owner cannot be removed' : 'Remove member'}>

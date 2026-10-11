@@ -10,7 +10,7 @@
 // This file read only the second one, so API_BASE_URL fell back to
 // http://localhost:8000/api/v1 - an address nothing listens on in a packaged
 // install. Every server route built on it therefore failed silently against a
-// refused connection: organization files, the LinkdOut proxy, peer file
+// refused connection: organization files, peer file
 // registration, and cudawebDC coordinator discovery, which is why a member's
 // machine could never find the swarm it belonged to.
 //
