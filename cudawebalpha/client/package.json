@@ -183,7 +183,8 @@
         "to": "python/services",
         "filter": [
           "**/*.py",
-          "!**/test_*.py"
+          "!robotics/test_*.py",
+          "!training/test_*.py"
         ]
       },
       {
