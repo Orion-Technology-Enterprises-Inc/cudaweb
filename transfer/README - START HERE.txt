@@ -8,7 +8,7 @@ checksum are in VERSION.txt.
 
 IF CLAUDE CODE IS DOING THE WORK (recommended)
 ----------------------------------------------
-  1. unzip "linux update.zip"   (or: tar xzf "linux update.tar.gz")
+  1. unzip "linux update.zip"   (no unzip: python3 -m zipfile -e "linux update.zip" .)
      mv "linux update" ~/linux-update
   2. cd ~/linux-update
   3. Start Claude Code here and paste the text from
@@ -44,6 +44,11 @@ WHAT TO READ
 
 WHAT'S IN THIS VERSION
 ----------------------
+  2.4.0  (2026-10-11 update) LinkdOut removed - its service no longer runs
+         and port 8100 is unused. Organization tab > Connection: PAIR /
+         PAIR + Tailscale / Tailscale only; same-network machines connect
+         directly over Wi-Fi/LAN instead of Tailscale (engineering overview
+         05). Rebuild the .deb: the engine and app both changed.
   2.4.0  Omniverse shared computation: Isaac Sim batch jobs split into shards
          across machines whose owner switched "takes jobs" on. A DGX Spark
          suits this role (it cannot livestream). transferwl.txt 9f.

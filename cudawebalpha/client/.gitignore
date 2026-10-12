@@ -52,7 +52,8 @@ __pycache__/
 *.so
 .Python
 python/venv/
-python/bundled/
+python/bundled/*
+!python/bundled/README.txt
 !python/bundled/archives/
 !python/bundled/archives/.gitkeep
 venv/

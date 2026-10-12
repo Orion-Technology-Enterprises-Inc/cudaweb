@@ -32,10 +32,9 @@ Windows side, not the other way round. The Windows build is the reference.
 1. GET THE SOURCE
 -----------------
 Everything arrives as ONE file from the Windows machine (built there by
-transfer/make-transferwl.sh): "linux update.zip" (or
-"linux update.tar.gz"), carried by USB, a share, or scp over Tailscale. Unpack it
-and check it arrived intact:
-  cd ~ && unzip "linux update.zip"        # or: tar xzf "linux update.tar.gz"
+transfer/make-transferwl.sh): "linux update.zip", carried by USB, a share, or
+scp over Tailscale. Unpack it and check it arrived intact:
+  cd ~ && unzip "linux update.zip"        # no unzip? python3 -m zipfile -e "linux update.zip" .
   mv ~/"linux update" ~/linux-update      # no space: easier in every command below
   cd ~/linux-update
   sha256sum -c SHA256SUMS.txt         # every line must say OK

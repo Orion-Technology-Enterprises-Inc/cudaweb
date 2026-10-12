@@ -1,10 +1,15 @@
 CUDAWEB 2.1.0 - 2.4.0 - EVALUATION INSTRUCTIONS
 =======================================
-Build: cudawebinstall.exe 2.4.0 (Windows x64), 2026-09-26 - adds Omniverse
-       shared computation (section 11). 221,184,678 bytes, SHA-256
-       a3985b19a91b532dd3c5c234166f026199942d694fab174ad99d9adc431cb87a
-       2.3.0 is kept as cudawebinstall.exe.prev (SHA-256
-       3df26d681c98e4e5778e86a91b0a6d652ce5d69cd87d43020188cf8c1c57e59f).
+Build: cudawebinstall.exe 2.4.0 rebuild (Windows x64), 2026-10-11, commit
+       55245d6 - LinkdOut removed, Organization tab connection mode (PAIR /
+       PAIR + Tailscale / Tailscale only). 220,103,523 bytes, SHA-256
+       3a1f338f8beece4869885fac92aff4fadf2cc41d45d99935c930a86a2ba952f1
+       Built to cudawebalpha\client\dist\cudawebinstall.exe.
+       The 2026-09-26 2.4.0 build (SHA-256
+       a3985b19a91b532dd3c5c234166f026199942d694fab174ad99d9adc431cb87a) and
+       2.3.0 (cudawebinstall.exe.prev, SHA-256
+       3df26d681c98e4e5778e86a91b0a6d652ce5d69cd87d43020188cf8c1c57e59f) are
+       still at the repository root.
        Sections 1-8 apply to every version since 2.1.0.
 Linux: no package yet. Build it ON the Linux machine (see section 6).
 

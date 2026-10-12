@@ -100,4 +100,4 @@ After any commit meant for Linux, from the repository root in Git Bash:
 It refuses to run with uncommitted changes, builds everything from HEAD with
 Linux line endings (never by copying the working folder - that is how CRLF
 endings and stray files get in), writes VERSION.txt and SHA256SUMS.txt, and
-produces "linux update.zip" and "linux update.tar.gz" in the repository root.
+produces "linux update.zip" - the single handoff file - in the repository root.

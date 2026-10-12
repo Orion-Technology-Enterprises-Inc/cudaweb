@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build "linux update.zip" / "linux update.tar.gz" - the Linux handoff - from the
+# Build "linux update.zip" - the Linux handoff, one file - from the
 # COMMITTED tree. Run from the repository root (Git Bash on Windows works):
 #
 #   ./transfer/make-transferwl.sh [output-dir]      (default: repository root)
@@ -72,10 +72,12 @@ if [ -x /c/Windows/System32/tar.exe ]; then
     ( cd "$STAGE" && /c/Windows/System32/tar.exe -a -c -f "$(cygpath -w "$OUT/linux update.zip")" "linux update" )
 elif command -v zip >/dev/null 2>&1; then
     ( cd "$STAGE" && zip -qr "$OUT/linux update.zip" "linux update" )
+else
+    echo "ERROR: no zip tool (Windows tar.exe or zip)." >&2
+    rm -rf "$STAGE"
+    exit 1
 fi
-tar --force-local -czf "$OUT/linux update.tar.gz" -C "$STAGE" "linux update"
 
 rm -rf "$STAGE"
-echo "==> $(ls -la "$OUT/linux update.zip" 2>/dev/null | awk '{print $5}') bytes  $OUT/linux update.zip"
-echo "==> $(ls -la "$OUT/linux update.tar.gz" | awk '{print $5}') bytes  $OUT/linux update.tar.gz"
+echo "==> $(ls -la "$OUT/linux update.zip" | awk '{print $5}') bytes  $OUT/linux update.zip"
 echo "==> bundle sha256 $BUNDLE_SHA"
