@@ -46,6 +46,7 @@ import { toast } from 'sonner';
 import { saveTranscript } from '@/lib/chat/saveTranscript';
 
 import { MODEL_BY_ID } from '@/constant/finetune-models';
+import { canHoldSpans } from '@/lib/cudawebdc/engineNodes';
 
 const COORDINATOR =
   process.env.NEXT_PUBLIC_CUDAWEBDC_COORDINATOR_URL || 'http://127.0.0.1:31330';
@@ -513,7 +514,7 @@ export default function CudawebDCPage() {
 
       // Seed with an even split over the machines that can actually take
       // layers, so the common edit is a nudge rather than typing it all out.
-      const usable = (data.nodes || []).filter((n) => n.connected);
+      const usable = (data.nodes || []).filter((n) => n.connected && canHoldSpans(n));
       const total = data.modelShape?.layers || 0;
       if (usable.length && total) {
         const each = Math.floor(total / usable.length);
@@ -897,14 +898,25 @@ export default function CudawebDCPage() {
                   <MemoryIcon color="primary" fontSize="small" />
                   <Typography variant="subtitle2" noWrap>{node.hostname}</Typography>
                   {node.isSelf && <Chip size="small" label="this machine" />}
+                  {node.backend === 'mlx' && <Chip size="small" variant="outlined" label="MLX" />}
                 </Stack>
                 <Typography variant="caption" color="text.secondary" display="block">
                   {node.gpuName} · {node.platform}
                 </Typography>
                 <Typography variant="caption" color="text.secondary" display="block">
-                  VRAM {fmtGb(node.vramFree)} free of {fmtGb(node.vramTotal)}
+                  {/* An Apple machine's figure is the share of its unified
+                      memory macOS lets the GPU use, not a card's VRAM. */}
+                  {node.backend === 'mlx' ? 'Unified memory' : 'VRAM'} {fmtGb(node.vramFree)} free
+                  of {fmtGb(node.vramTotal)}
                 </Typography>
-                {!node.vramTotal && (
+                {!canHoldSpans(node) ? (
+                  // Engine nodes are not short of anything: they serve whole
+                  // models and are not meant to hold layers. Say what they do
+                  // instead of warning about what they do not.
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    Serves whole models — holds no layers.
+                  </Typography>
+                ) : !node.vramTotal && (
                   // A connected machine reporting no VRAM is not a cosmetic
                   // gap: placement gives layers by memory, so this node will
                   // never be given any. Say it on the card rather than leaving
@@ -952,6 +964,18 @@ export default function CudawebDCPage() {
                       ))}
                     </Stack>
                   )
+                )}
+                {node.engineModels?.length > 0 && (
+                  <Stack direction="row" spacing={0.5} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+                    {node.engineModels.map((m) => (
+                      <Tooltip
+                        key={m.id}
+                        title={`Served whole by ${node.hostname} (${m.source}). Ask for it as ${m.id}, or ${m.id}@${node.hostname} for this machine only.`}
+                      >
+                        <Chip size="small" color="secondary" variant="outlined" label={m.id} />
+                      </Tooltip>
+                    ))}
+                  </Stack>
                 )}
               </CardContent>
             </Card>

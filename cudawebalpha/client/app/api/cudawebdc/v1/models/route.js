@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { coordinatorUrl } from '@/lib/messaging/peers';
+import { engineOffers } from '@/lib/cudawebdc/engines';
 
 /**
  * OpenAI-compatible model list for the cudawebDC endpoint.
@@ -52,30 +53,59 @@ function entry(id, extra = {}) {
       split: extra.split || null,
       offload: extra.offload || null,
       nodes: extra.nodes || null,
-      totalLayers: extra.totalLayers || null
+      totalLayers: extra.totalLayers || null,
+      // Engine models only: which machines serve it whole, and with what.
+      ...(extra.engine ? { engine: extra.engine } : {})
     }
   };
 }
 
-/** What the cluster has placed, which every member can serve. */
-async function clusterEntry() {
+/** The coordinator's listing, once per request. */
+async function coordinatorListing() {
   try {
     const res = await fetch(`${coordinatorUrl()}/v1/nodes`, {
       signal: AbortSignal.timeout(4000),
       cache: 'no-store'
     });
     if (!res.ok) return null;
-    const placed = (await res.json()).loadedModel;
-    if (!placed?.model) return null;
-    return entry(placed.model, {
-      placement: 'distributed',
-      loadedAt: (placed.requestedAt || 0) * 1000 || Date.now(),
-      nodes: placed.nodes || null,
-      totalLayers: placed.totalLayers || null
-    });
+    return await res.json();
   } catch (_) {
     return null;
   }
+}
+
+/** What the cluster has placed, which every member can serve. */
+function clusterEntry(listing) {
+  const placed = listing?.loadedModel;
+  if (!placed?.model) return null;
+  return entry(placed.model, {
+    placement: 'distributed',
+    loadedAt: (placed.requestedAt || 0) * 1000 || Date.now(),
+    nodes: placed.nodes || null,
+    totalLayers: placed.totalLayers || null
+  });
+}
+
+/**
+ * Models that engine nodes serve whole - an Apple Mac through alphaweb.
+ *
+ * One entry per model however many machines offer it; a request goes to the
+ * least busy of them. To ask one machine in particular, send "<id>@<hostname>".
+ */
+function engineEntries(listing) {
+  return [...engineOffers(listing?.nodes || []).entries()].map(([id, offers]) =>
+    entry(id, {
+      placement: 'engine',
+      nodes: offers.map(({ node }) => node.hostname),
+      engine: offers.map(({ node, model }) => ({
+        hostname: node.hostname,
+        backend: node.backend || null,
+        chip: node.chip || null,
+        source: model.source || null,
+        context: model.context || null
+      }))
+    })
+  );
 }
 
 /** Models resident in this process's worker pool - what API Manager loaded. */
@@ -114,9 +144,13 @@ export async function GET() {
     );
   }
 
-  const [cluster, workers] = await Promise.all([clusterEntry(), localWorkerEntries()]);
+  const [listing, workers] = await Promise.all([coordinatorListing(), localWorkerEntries()]);
+  const cluster = clusterEntry(listing);
   if (cluster) add(cluster);
   for (const item of workers) add(item);
+  // Last, so a model resident here or placed across the cluster keeps its
+  // own entry; the endpoint serves those paths first for the same id.
+  for (const item of engineEntries(listing)) add(item);
 
   return NextResponse.json({ object: 'list', data });
 }

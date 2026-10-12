@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server';
 
 import { coordinatorUrl } from '@/lib/messaging/peers';
 import { modelRoots, resolveModelPath } from '@/lib/cudawebdc/modelPaths';
+import {
+  engineAccess,
+  engineCandidates,
+  proxyEngineChat,
+  splitPin
+} from '@/lib/cudawebdc/engines';
 
 /**
  * OpenAI-compatible chat completions, served by whatever cudawebDC has loaded.
@@ -25,6 +31,9 @@ import { modelRoots, resolveModelPath } from '@/lib/cudawebdc/modelPaths';
  *   distributed - the cudawebDC gateway on 31331, which owns the tokenizer,
  *                 the embedding table and the LM head, and walks each token
  *                 through the machines holding the layers.
+ *   engine      - a machine that serves the model whole, such as an Apple Mac
+ *                 running alphaweb on MLX. Proxied with the organization's
+ *                 engine key; see lib/cudawebdc/engines.js.
  *
  * The address stays the same either way, so an application configured against
  * this endpoint keeps working when a model moves from one machine to several.
@@ -42,15 +51,15 @@ const GATEWAY =
   process.env.NEXT_PUBLIC_CUDAWEBDC_GATEWAY_URL ||
   'http://127.0.0.1:31331';
 
-/** The model this cluster currently has placed, if any. */
-async function clusterModel() {
+/** The coordinator's listing: the placed model, and every node with what it serves. */
+async function coordinatorListing() {
   try {
     const res = await fetch(`${coordinatorUrl()}/v1/nodes`, {
       signal: AbortSignal.timeout(5000),
       cache: 'no-store'
     });
     if (!res.ok) return null;
-    return (await res.json()).loadedModel?.model || null;
+    return await res.json();
   } catch (_) {
     return null;
   }
@@ -105,12 +114,73 @@ export async function POST(request) {
 
   let state = globalThis.__cudawebdcLoaded || null;
 
+  // The listing is fetched at most once per request, and only when it can
+  // change the answer: nothing is resident here, or a model other than the
+  // resident one was asked for.
+  let listing;
+  const listingOnce = async () => {
+    if (listing === undefined) listing = await coordinatorListing();
+    return listing;
+  };
+
+  // ---- a model an engine node serves whole (an Apple Mac via alphaweb) ----
+  //
+  // Checked before anything resident here, but only for a model that is not
+  // the one loaded on this machine or placed across the cluster - those keep
+  // the paths they always had. "model@host" pins a request to one machine.
+  if (model && model !== state?.modelId) {
+    const { pinned } = splitPin(model);
+    const nodes = (await listingOnce())?.nodes || [];
+    const placed = (await listingOnce())?.loadedModel?.model || null;
+    if (pinned || model !== placed) {
+      const target = engineCandidates(nodes, model);
+      if (target.candidates.length) {
+        const access = await engineAccess();
+        if (!access) {
+          return NextResponse.json(
+            {
+              error: {
+                message:
+                  `${target.id} is served by an engine node, and this machine holds no engine ` +
+                  'key yet. It receives one once it is an approved member of the organization ' +
+                  '(or, on the admin machine, once its coordinator is running).',
+                type: 'server_error',
+                code: 'engine_key_missing'
+              }
+            },
+            { status: 503 }
+          );
+        }
+        const routed = await proxyEngineChat(body, target, access);
+        if (routed.response) return routed.response;
+        return NextResponse.json(
+          { error: { message: routed.error, type: 'server_error', code: 'engine_unreachable' } },
+          { status: routed.status }
+        );
+      }
+      if (pinned) {
+        return NextResponse.json(
+          {
+            error: {
+              message:
+                `No online engine node named ${splitPin(model).host} serves ` +
+                `${splitPin(model).id}.`,
+              type: 'invalid_request_error',
+              code: 'model_not_found'
+            }
+          },
+          { status: 404 }
+        );
+      }
+    }
+  }
+
   // A model the CLUSTER is holding is available here too, even if this machine
   // was not the one that placed it. Without this, dataset generation pointed at
   // the cudawebDC provider worked on the machine that pressed Load and refused
   // on every other one, which is the opposite of shared compute.
   if (!state) {
-    const placed = await clusterModel();
+    const placed = (await listingOnce())?.loadedModel?.model || null;
     if (placed) state = { modelId: placed, placement: 'distributed', modelPath: null };
   }
 

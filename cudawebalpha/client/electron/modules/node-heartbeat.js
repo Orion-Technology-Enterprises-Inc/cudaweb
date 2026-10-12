@@ -169,6 +169,19 @@ async function beat(app) {
     }
 
     const payload = await res.json().catch(() => ({}));
+    // The organization's engine key, for the completions route in this same
+    // process (lib/cudawebdc/engines.js, which reads the same global). Kept in
+    // memory only. Absent from an older coordinator: leave things as they are.
+    if (payload.engineAccess !== undefined) {
+      globalThis.__cudawebdcEngineAccess = payload.engineAccess?.key
+        ? {
+            key: payload.engineAccess.key,
+            mode: payload.engineAccess.mode || null,
+            at: Date.now(),
+            source: "heartbeat",
+          }
+        : null;
+    }
     if (Number(payload.nextBeatS) > 0) {
       beatMs = Math.min(MAX_BEAT_MS, Math.max(MIN_BEAT_MS, Number(payload.nextBeatS) * 1000));
     }

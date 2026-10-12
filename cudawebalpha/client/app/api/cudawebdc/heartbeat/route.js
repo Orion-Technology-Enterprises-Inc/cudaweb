@@ -6,6 +6,7 @@ import path from 'path';
 import { probeGpus, toWireGpus } from '@/lib/hardware';
 import { peerPort, rememberCoordinatorUrl } from '@/lib/messaging/peers';
 import { bestDataAddress } from '@/lib/network/overlay';
+import { rememberEngineAccess } from '@/lib/cudawebdc/engines';
 
 /**
  * Keep this machine present on its organization's node network.
@@ -181,9 +182,15 @@ export async function POST(request) {
     rememberCoordinatorUrl(base);
     if (payload.networkMode) networkMode = payload.networkMode;
 
+    // The organization's engine key stays in this process, where the
+    // completions route uses it to reach engine nodes. It is not handed to the
+    // window: nothing there needs it.
+    const { engineAccess, ...forWindow } = payload;
+    rememberEngineAccess(engineAccess);
+
     return NextResponse.json({
       joined: true,
-      ...payload,
+      ...forWindow,
       dataAddress,
       // What this machine just reported about itself, so the tab can show why
       // a node holds no layers without a second round trip.

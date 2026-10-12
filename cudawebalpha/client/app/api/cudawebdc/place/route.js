@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 
+import { canHoldSpans } from '@/lib/cudawebdc/engines';
+
 /**
  * Placing a model where an admin says, and getting it onto the machines first.
  *
@@ -134,8 +136,11 @@ export async function GET(request) {
   }
 
   const { nodes, error } = await clusterNodes();
+  // Engine-only machines (an Apple Mac through alphaweb) serve whole models
+  // and have no block server, so they are not offered layers here - and are
+  // not probed for a checkpoint they would never load.
   const detailed = await Promise.all(
-    nodes.map(async (node) => ({
+    nodes.filter(canHoldSpans).map(async (node) => ({
       id: node.id,
       hostname: node.hostname,
       connected: Boolean(node.connected),
