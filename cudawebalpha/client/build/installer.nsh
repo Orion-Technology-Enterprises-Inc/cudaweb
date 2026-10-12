@@ -167,6 +167,12 @@ Cancel  -  Do nothing and exit" \
 !macroend
 
 !macro customUnInstall
+  ; An UPGRADE runs the old version's uninstaller too (electron-builder passes
+  ; --updated). Everything below is for a real uninstall only: run on every
+  ; upgrade it deleted the multi-gigabyte Python runtime - so the first launch
+  ; of each new version re-downloaded it - plus the firewall rules and the
+  ; desktop shortcut the new version had just been installed beside.
+  ${ifNot} ${isUpdated}
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="cudaweb coordinator (31330)"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="cudaweb gateway (31331)"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="cudaweb data plane (31332)"'
@@ -191,4 +197,5 @@ Cancel  -  Do nothing and exit" \
   ; served peer to peer, so for anything nobody else has fetched, that
   ; directory holds the ONLY copy. Uninstalling an app should not destroy the
   ; user's data; anyone who wants it gone can delete it deliberately.
+  ${endIf}
 !macroend
