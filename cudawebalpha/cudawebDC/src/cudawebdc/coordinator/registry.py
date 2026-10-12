@@ -47,8 +47,17 @@ import time
 from dataclasses import asdict
 from typing import Any, Optional
 
-from ..constants import DEFAULT_NETWORK_MODE, MIN_SUPPORTED_PROTOCOL, NETWORK_MODES, PROTOCOL_VERSION
-from ..data_structures import GpuInfo, NodeProfile, NodeRole, NodeState, Span
+from ..constants import (
+    BACKENDS,
+    CAPABILITIES,
+    DEFAULT_BACKEND,
+    DEFAULT_NETWORK_MODE,
+    MIN_SUPPORTED_PROTOCOL,
+    NETWORK_MODES,
+    PROTOCOL_VERSION,
+)
+from ..data_structures import EngineModel, GpuInfo, NodeProfile, NodeRole, NodeState, Span
+from ..engine_access import apple_chip_refusal, is_apple_node
 
 DEFAULT_CODE_TTL_S = 900.0
 """15 minutes. Long enough to walk to the other machine, short enough that a
@@ -59,6 +68,11 @@ CODE_RETENTION_S = 3600.0
 of the two it was rather than falling back to "not valid"."""
 
 STATE_FILENAME = "coordinator-state.json"
+
+MAX_ENGINE_MODELS = 64
+"""Per node. An owner ticking models in a list, not a catalogue."""
+
+ENGINE_SOURCES = ("mlx", "ollama")
 
 
 class EnrollmentError(Exception):
@@ -84,7 +98,62 @@ def _gpu_from_dict(d: dict[str, Any]) -> GpuInfo:
         vram_total=int(d.get("vram_total", 0)),
         vram_free=int(d.get("vram_free", 0)),
         compute_capability=(int(cc[0]), int(cc[1])),
+        backend=str(d.get("backend") or DEFAULT_BACKEND),
     )
+
+
+def _backend(value: Any) -> str:
+    backend = str(value or DEFAULT_BACKEND).lower()
+    if backend not in BACKENDS:
+        raise EnrollmentError(f"unknown backend {value!r}; expected one of {', '.join(BACKENDS)}")
+    return backend
+
+
+def _capabilities(value: Any, backend: str) -> list[str]:
+    """What the node offers. Absent means the default for its backend.
+
+    CUDA nodes hold spans - that is every node before protocol 2. Apple nodes
+    start as engines only: an MLX block server is a later phase, and a node
+    must not be given layers it has nothing to run with.
+    """
+    if value is None:
+        return ["spans"] if backend == "cuda" else ["engine"]
+    if not isinstance(value, list):
+        raise ValueError("capabilities must be a list")
+    caps = [str(c) for c in value]
+    unknown = [c for c in caps if c not in CAPABILITIES]
+    if unknown:
+        raise ValueError(f"unknown capabilities {unknown}; expected {', '.join(CAPABILITIES)}")
+    return sorted(set(caps))
+
+
+def _engine_models(value: Any) -> list[EngineModel]:
+    """Validate an engine node's offered models."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise ValueError("engineModels must be a list")
+    if len(value) > MAX_ENGINE_MODELS:
+        raise ValueError(f"at most {MAX_ENGINE_MODELS} engine models per node")
+    out: list[EngineModel] = []
+    seen: set[str] = set()
+    for raw in value:
+        if not isinstance(raw, dict):
+            raise ValueError("each engine model must be an object with an id")
+        model_id = str(raw.get("id") or "").strip()
+        if not model_id or len(model_id) > 200 or "@" in model_id:
+            # "@" is reserved: "<model>@<hostname>" pins a request to one node.
+            raise ValueError(f"engine model id {model_id!r} is empty, too long or contains '@'")
+        source = str(raw.get("source") or "mlx")
+        if source not in ENGINE_SOURCES:
+            raise ValueError(f"engine model source must be one of {', '.join(ENGINE_SOURCES)}")
+        if model_id in seen:
+            continue
+        seen.add(model_id)
+        out.append(
+            EngineModel(id=model_id, source=source, context=max(0, int(raw.get("context") or 0)))
+        )
+    return out
 
 
 class Registry:
@@ -105,9 +174,12 @@ class Registry:
         self._codes: dict[str, dict[str, Any]] = {}    # sha256(code) -> metadata
         self._loaded_model: Optional[dict[str, Any]] = None
         self._network_mode: str = DEFAULT_NETWORK_MODE
+        self._engine_key: str = ""
 
         os.makedirs(data_dir, exist_ok=True)
         self._load()
+        if not self._engine_key:
+            self._engine_key = secrets.token_urlsafe(32)
 
         # An admin token supplied by the caller (the desktop app) wins, so the
         # app and the coordinator it launched share one secret. Otherwise mint
@@ -139,6 +211,9 @@ class Registry:
         self._loaded_model = state.get("loaded_model") or None
         mode = state.get("network_mode")
         self._network_mode = mode if mode in NETWORK_MODES else DEFAULT_NETWORK_MODE
+        # Kept in clear, like the admin token: it is handed out in clear on
+        # every heartbeat, so a hash would leave nothing to hand out.
+        self._engine_key = str(state.get("engine_key") or "")
 
         for raw in state.get("nodes", []):
             gpus = [_gpu_from_dict(g) for g in raw.pop("gpus", [])]
@@ -165,8 +240,16 @@ class Registry:
                     last_heartbeat=float(raw.get("last_heartbeat", 0.0)),
                     stability=float(raw.get("stability", 0.5)),
                     on_battery=bool(raw.get("on_battery", False)),
+                    backend=str(raw.get("backend") or DEFAULT_BACKEND),
+                    chip=str(raw.get("chip") or ""),
+                    capabilities=list(raw.get("capabilities") or ["spans"]),
+                    engine_models=[
+                        EngineModel(**m)
+                        for m in (raw.get("engine_models") or [])
+                        if isinstance(m, dict)
+                    ],
                 )
-            except (KeyError, ValueError):
+            except (KeyError, ValueError, TypeError):
                 continue
 
             # A node cannot be ONLINE across a restart: nothing has heartbeated
@@ -201,6 +284,7 @@ class Registry:
             "codes": self._codes,
             "loaded_model": self._loaded_model,
             "network_mode": self._network_mode,
+            "engine_key": self._engine_key,
             "nodes": [self._node_to_dict(n) for n in self._nodes.values()],
         }
         # Written via a temp file in the same directory and renamed, so a
@@ -233,6 +317,10 @@ class Registry:
             "last_heartbeat": node.last_heartbeat,
             "stability": node.stability,
             "on_battery": node.on_battery,
+            "backend": node.backend,
+            "chip": node.chip,
+            "capabilities": list(node.capabilities),
+            "engine_models": [asdict(m) for m in node.engine_models],
         }
 
     # --- enrollment codes ---------------------------------------------------
@@ -330,14 +418,33 @@ class Registry:
         data_address: str = "",
         protocol_version: int = PROTOCOL_VERSION,
         stability: float = 0.5,
+        backend: Optional[str] = None,
+        chip: str = "",
+        capabilities: Optional[list[str]] = None,
+        engine_models: Optional[list[dict[str, Any]]] = None,
     ) -> tuple[NodeProfile, str]:
         """Redeem a code and register the machine as PENDING.
 
         Returns the profile and the node's bearer token. The token is returned
         once; only its hash is kept.
+
+        Apple machines (backend "mlx", or a darwin platform) must be Apple M4
+        or later. Checked BEFORE the code is spent, so a refused Mac does not
+        burn a single-use code it could not have used.
         """
         if not code:
             raise EnrollmentError("an enrollment code is required")
+
+        backend = _backend(backend)
+        if is_apple_node(platform, backend):
+            refusal = apple_chip_refusal(chip)
+            if refusal:
+                raise EnrollmentError(refusal)
+        try:
+            caps = _capabilities(capabilities, backend)
+            offered = _engine_models(engine_models) if "engine" in caps else []
+        except ValueError as exc:
+            raise EnrollmentError(str(exc)) from exc
 
         if not MIN_SUPPORTED_PROTOCOL <= protocol_version <= PROTOCOL_VERSION:
             raise EnrollmentError(
@@ -380,6 +487,10 @@ class Registry:
                 data_address=data_address,
                 last_heartbeat=time.time(),
                 stability=stability,
+                backend=backend,
+                chip=str(chip or "")[:120],
+                capabilities=caps,
+                engine_models=offered,
             )
 
             self._nodes[node_id] = node
@@ -427,9 +538,22 @@ class Registry:
         data_address: str = "",
         ram_total: Optional[int] = None,
         ram_free: Optional[int] = None,
+        capabilities: Optional[list[str]] = None,
+        engine_models: Optional[list[dict[str, Any]]] = None,
     ) -> NodeProfile:
-        """Record a beat and refresh derived state."""
+        """Record a beat and refresh derived state.
+
+        Backend and chip are fixed at enrollment; a beat cannot turn a node
+        into a different kind of machine. Capabilities and the offered models
+        may change - an owner ticks another model, an update adds spans.
+        """
+        caps = _capabilities(capabilities, node.backend) if capabilities is not None else None
+        offered = _engine_models(engine_models) if engine_models is not None else None
         with self._lock:
+            if caps is not None:
+                node.capabilities = caps
+            if offered is not None:
+                node.engine_models = offered if node.serves_engine else []
             node.last_heartbeat = time.time()
             if gpus is not None:
                 node.gpus = [_gpu_from_dict(g) for g in gpus]
@@ -484,9 +608,14 @@ class Registry:
         if mode not in NETWORK_MODES:
             raise ValueError(f"network mode must be one of {', '.join(NETWORK_MODES)}")
         with self._lock:
+            changed = mode != self._network_mode
             self._network_mode = mode
             self._save()
-            return mode
+        # The key is bound to the mode: a machine that was allowed in over
+        # Tailscale must not keep that access after the admin chose PAIR.
+        if changed:
+            self.rotate_engine_key()
+        return mode
 
     def set_loaded_model(self, model: Optional[dict[str, Any]]) -> None:
         """Record what this cluster is holding, durably.
@@ -535,19 +664,61 @@ class Registry:
         return node
 
     def approve(self, node_id: str) -> NodeProfile:
+        node = self.get(node_id)
+        # Enrollment already checks the chip. Checked again here because a
+        # state file written before protocol 2 can hold an Apple node that
+        # never went through that check.
+        if node is not None and is_apple_node(node.platform, node.backend):
+            refusal = apple_chip_refusal(node.chip)
+            if refusal:
+                raise EnrollmentError(refusal)
         return self.set_state(node_id, NodeState.ONLINE)
 
     def revoke(self, node_id: str) -> NodeProfile:
-        return self.set_state(node_id, NodeState.REVOKED)
+        node = self.set_state(node_id, NodeState.REVOKED)
+        self.rotate_engine_key()
+        return node
 
     def pause(self, node_id: str) -> NodeProfile:
-        return self.set_state(node_id, NodeState.PAUSED)
+        node = self.set_state(node_id, NodeState.PAUSED)
+        self.rotate_engine_key()
+        return node
 
     def forget(self, node_id: str) -> None:
         with self._lock:
             self._nodes.pop(node_id, None)
             self._node_token_hashes.pop(node_id, None)
             self._save()
+        self.rotate_engine_key()
+
+    # --- engine key (see engine_access.py) ------------------------------------
+
+    def engine_key(self) -> str:
+        with self._lock:
+            return self._engine_key
+
+    def rotate_engine_key(self) -> str:
+        """Replace the organization's engine key.
+
+        Every approved node receives the new one on its next beat; a machine
+        that was revoked, paused or forgotten does not, so it loses access to
+        engine nodes within one heartbeat.
+        """
+        with self._lock:
+            self._engine_key = secrets.token_urlsafe(32)
+            self._save()
+            return self._engine_key
+
+    def engine_access_for(self, node: NodeProfile) -> Optional[dict[str, str]]:
+        """The key and mode an approved node uses to call engine nodes.
+
+        None for a node that is not approved and active: PENDING, PAUSED,
+        REVOKED and DOWN nodes get nothing.
+        """
+        if node.state not in (NodeState.ONLINE, NodeState.SUSPECT):
+            return None
+        with self._lock:
+            return {"key": self._engine_key, "mode": self._network_mode}
 
     def sweep(self) -> None:
         """Age out nodes that have stopped beating.
@@ -653,6 +824,13 @@ class Registry:
             # never carried the one field the sender needs.
             "dataAddress": node.data_address,
             "isSelf": node.role is NodeRole.PARENT,
+            "backend": node.backend,
+            "chip": node.chip or None,
+            "capabilities": list(node.capabilities),
+            # Models this machine serves whole. Not secret - they are what
+            # /api/cudawebdc/v1/models lists - and every member needs them to
+            # route a request to the machine that has the model.
+            "engineModels": [asdict(m) for m in node.engine_models],
             "gpuName": (
                 node.gpus[0].name
                 if len(node.gpus) == 1

@@ -16,11 +16,38 @@ from __future__ import annotations
 
 # --- protocol ---------------------------------------------------------------
 
-PROTOCOL_VERSION = 1
-"""Bump on any change to the control-plane or data-plane encoding."""
+PROTOCOL_VERSION = 2
+"""Bump on any change to the control-plane or data-plane encoding.
+
+2: nodes may declare a backend ("cuda" | "mlx" | "cpu"), a chip, capabilities
+   ("spans", "engine") and engine models; heartbeat replies carry the
+   organization's engine key. All optional - a v1 node is a CUDA span node.
+"""
 
 MIN_SUPPORTED_PROTOCOL = 1
 """Oldest peer protocol this build will talk to. Keep at PROTOCOL_VERSION - 1."""
+
+
+# --- backends and capabilities ----------------------------------------------
+
+BACKENDS = ("cuda", "mlx", "cpu")
+"""What runs a node's work. cuda = PyTorch/Ollama on NVIDIA (the default and
+the primary backend); mlx = Apple silicon through alphaweb; cpu = no
+accelerator."""
+
+DEFAULT_BACKEND = "cuda"
+
+CAPABILITIES = ("spans", "engine")
+"""spans  - holds a contiguous run of a split model's layers (block server)
+engine - serves whole models itself, routed by request (as NVIDIA PAIR does)"""
+
+MIN_APPLE_CHIP_GENERATION = 4
+"""Apple M4 or later. The same floor NVIDIA PAIR sets for Apple machines."""
+
+MLX_MEMORY_HEADROOM = 0.10
+"""Fraction of an Apple node's Metal working set left unclaimed by placement.
+The working set is already macOS's own recommended ceiling, so the margin is
+smaller than VRAM_HEADROOM's allowance for a desktop compositor."""
 
 
 # --- ports ------------------------------------------------------------------

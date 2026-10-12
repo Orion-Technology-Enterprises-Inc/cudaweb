@@ -207,6 +207,7 @@ class _Handler(BaseHTTPRequestHandler):
         routes: dict[tuple[str, str], Callable[[], None]] = {
             ("GET", "/v1/health"): self._health,
             ("GET", "/v1/network"): self._get_network,
+            ("GET", "/v1/engine"): self._get_engine_access,
             ("POST", "/v1/network"): self._set_network,
             ("GET", "/v1/nodes"): self._list_nodes,
             ("POST", "/v1/enroll"): self._enroll,
@@ -330,6 +331,17 @@ class _Handler(BaseHTTPRequestHandler):
         logger.info("network mode set to %s", mode)
         self._send(200, {"mode": mode})
 
+    def _get_engine_access(self) -> None:
+        """The engine key, for the admin's own machine.
+
+        The parent does not heartbeat to itself, so it reads the key here with
+        the admin token. Members get it on every heartbeat reply instead.
+        """
+        if not self._require_admin():
+            return
+        reg = self.state.registry
+        self._send(200, {"key": reg.engine_key(), "mode": reg.network_mode()})
+
     def _list_nodes(self) -> None:
         """Membership.
 
@@ -383,6 +395,12 @@ class _Handler(BaseHTTPRequestHandler):
             data_address=str(body.get("dataAddress") or ""),
             protocol_version=int(body.get("protocolVersion") or PROTOCOL_VERSION),
             stability=float(body.get("stability") or 0.5),
+            # Protocol 2, all optional: a cudaweb machine sends none of these
+            # and is recorded as a CUDA span node, exactly as before.
+            backend=body.get("backend"),
+            chip=str(body.get("chip") or ""),
+            capabilities=body.get("capabilities"),
+            engine_models=body.get("engineModels"),
         )
         logger.info("enrolled %s (%s) as %s", node.hostname, node.platform, node.node_id)
         self._send(
@@ -392,6 +410,9 @@ class _Handler(BaseHTTPRequestHandler):
                 "nodeToken": token,
                 "state": node.state.value,
                 "orgId": node.org_id,
+                "protocolVersion": PROTOCOL_VERSION,
+                "backend": node.backend,
+                "capabilities": list(node.capabilities),
                 "heartbeatIntervalS": HEARTBEAT_INTERVAL_S,
                 "message": (
                     "Enrolled. This machine is PENDING until an organization admin "
@@ -410,6 +431,8 @@ class _Handler(BaseHTTPRequestHandler):
             data_address=str(body.get("dataAddress") or ""),
             ram_total=body.get("ramTotal"),
             ram_free=body.get("ramFree"),
+            capabilities=body.get("capabilities"),
+            engine_models=body.get("engineModels"),
         )
         self._send(
             200,
@@ -433,6 +456,11 @@ class _Handler(BaseHTTPRequestHandler):
                 "nextBeatS": HEARTBEAT_INTERVAL_S,
                 # Nodes re-derive the data address they advertise from this.
                 "networkMode": self.state.registry.network_mode(),
+                # The organization's engine key and the mode it is bound to,
+                # for calling engine nodes (engine_access.py). Approved,
+                # active nodes only; null for everyone else. Rotates when the
+                # mode changes or a node is revoked, paused or forgotten.
+                "engineAccess": self.state.registry.engine_access_for(node),
             },
         )
 
@@ -592,7 +620,8 @@ class _Handler(BaseHTTPRequestHandler):
             )
             return
 
-        known = {node.node_id for node in self.state.registry.nodes()}
+        known_nodes = {node.node_id: node for node in self.state.registry.nodes()}
+        known = set(known_nodes)
         raw_spans: list[dict] = []
         for entry in assignments:
             try:
@@ -604,6 +633,17 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             if node_id not in known:
                 self._send(400, {"error": f"{node_id} is not a node this coordinator knows"})
+                return
+            if not known_nodes[node_id].can_hold_spans:
+                self._send(
+                    400,
+                    {
+                        "error": (
+                            f"{known_nodes[node_id].hostname} serves whole models only and has "
+                            "no block server to hold layers"
+                        )
+                    },
+                )
                 return
             if start < 0 or end > total_layers or start >= end:
                 self._send(

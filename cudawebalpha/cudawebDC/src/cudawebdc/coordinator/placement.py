@@ -27,6 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
+from ..constants import MLX_MEMORY_HEADROOM
 from ..data_structures import NodeProfile, Span
 
 # Fraction of VRAM left for the compositor and CUDA context. Claiming all of it
@@ -75,6 +76,12 @@ def usable_bytes_for(node: NodeProfile, allow_cpu_offload: bool = True) -> int:
     if vram <= 0:
         return 0
 
+    if getattr(node, "backend", "cuda") == "mlx":
+        # Apple unified memory. vram_total is already the Metal working set -
+        # the share of RAM macOS lets the GPU use - and the rest of RAM is the
+        # same physical memory, so adding it as "offload" would count it twice.
+        return int(vram * (1 - MLX_MEMORY_HEADROOM))
+
     budget = int(vram * (1 - VRAM_HEADROOM))
 
     if allow_cpu_offload:
@@ -105,6 +112,10 @@ def budgets_for(
         # because "why is my machine not being given layers" is otherwise a
         # very hard question to answer from the outside.
         if int(getattr(node, "vram_total", 0) or 0) <= 0:
+            continue
+        # A node that serves whole models but has no block server - an Apple
+        # engine node today - has memory and nothing to run layers with.
+        if not getattr(node, "can_hold_spans", True):
             continue
 
         usable = usable_bytes_for(node, allow_cpu_offload)
@@ -146,6 +157,13 @@ def plan_placement(
     budgets = budgets_for(nodes, bytes_per_layer, allow_cpu_offload)
     if not budgets:
         with_gpu = [n for n in nodes if int(getattr(n, "vram_total", 0) or 0) > 0]
+        span_capable = [n for n in with_gpu if getattr(n, "can_hold_spans", True)]
+        if with_gpu and not span_capable:
+            raise PlacementError(
+                "The machines online serve whole models only (engine nodes, such as an "
+                "Apple Mac through alphaweb) and cannot hold a share of a split model. "
+                "Bring a machine with an NVIDIA card online to split a model."
+            )
         if not with_gpu:
             raise PlacementError(
                 "No node in this swarm has an NVIDIA GPU. cudaweb shards across GPUs; "

@@ -19,6 +19,7 @@ from enum import Enum
 from typing import Any, Optional
 
 from cudawebdc.constants import (
+    DEFAULT_BACKEND,
     DEFAULT_QUANT,
     DOWN_AFTER_MISSES,
     HEARTBEAT_INTERVAL_S,
@@ -62,14 +63,33 @@ class GpuInfo:
     vram_total: int
     vram_free: int
     compute_capability: tuple[int, int]
+    # "cuda" for an NVIDIA card. "mlx" for an Apple chip, whose vram_total is
+    # the Metal recommended working set of its unified memory.
+    backend: str = DEFAULT_BACKEND
 
     @property
     def supports_bf16(self) -> bool:
+        if self.backend == "mlx":
+            return True
         return self.compute_capability >= (8, 0)
 
     @property
     def supports_fp8(self) -> bool:
         return self.compute_capability >= (8, 9)
+
+
+@dataclass
+class EngineModel:
+    """A model an engine node serves whole, offered by that machine's owner.
+
+    source says what answers it on that machine: "mlx" (alphaweb's MLX worker)
+    or "ollama". context is the context length the node will accept, 0 when
+    it did not say.
+    """
+
+    id: str
+    source: str = "mlx"
+    context: int = 0
 
 
 @dataclass
@@ -103,7 +123,28 @@ class NodeProfile:
     ram_total: int = 0
     ram_free: int = 0
 
+    # Protocol 2. What runs this node's work, and what it offers. A v1 node -
+    # every cudaweb machine before 2.5 - is a CUDA node that holds spans.
+    #
+    # Apple machines arrive through alphaweb with backend "mlx". Their unified
+    # memory is reported as one accelerator (see GpuInfo.backend), and they
+    # start as engine nodes: they serve whole models and hold no spans until
+    # they declare the "spans" capability. Without that distinction placement
+    # would hand layers to a machine that has no block server to run them.
+    backend: str = DEFAULT_BACKEND
+    chip: str = ""                   # "Apple M4 Pro"; empty for NVIDIA nodes
+    capabilities: list[str] = field(default_factory=lambda: ["spans"])
+    engine_models: list["EngineModel"] = field(default_factory=list)
+
     spans: list["Span"] = field(default_factory=list)
+
+    @property
+    def can_hold_spans(self) -> bool:
+        return "spans" in self.capabilities
+
+    @property
+    def serves_engine(self) -> bool:
+        return "engine" in self.capabilities
 
     @property
     def vram_total(self) -> int:
