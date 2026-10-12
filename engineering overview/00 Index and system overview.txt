@@ -34,6 +34,7 @@ DOCUMENTS
   16  Known limitations and risks          the honest list
   17  Robotics (Jetson and Orin)          edge devices in robots, agent, ROS 2
   18  Omniverse                          streaming, and sharded batch jobs across machines
+  19  Apple silicon and alphaweb         M4+ Macs as engine nodes; the node contract
 
 
 WHAT CUDAWEB IS

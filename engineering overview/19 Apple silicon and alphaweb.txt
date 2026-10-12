@@ -1,0 +1,229 @@
+CUDAWEB ENGINEERING OVERVIEW
+19 - APPLE SILICON AND ALPHAWEB
+============================================================================
+Status: Phase 0 of "alphaweb integration plan.txt" - the cudaweb side and this
+contract. Verified on Windows against a stand-in Mac (tests/fake_mac_node.py);
+no real Mac has run it yet. Protocol version 2.
+
+This is the contract an Apple machine running alphaweb must meet to be a node
+in a cudaweb organization. alphaweb is built against this document, not
+against guesses about cudaweb's code. Where code is the reference, it is named.
+
+
+WHAT AN APPLE NODE IS
+---------------------
+An Apple M4 or later Mac, running alphaweb (Electron + Next.js on 1717, MLX for
+inference). It joins the organization like any machine - enrollment code,
+heartbeat, admin approval - and contributes in one of two ways:
+
+  engine   (now)    serves whole models; cudaweb routes requests to it by
+                    model, the way NVIDIA PAIR routes to an engine, over the
+                    LAN or Tailscale as the connection mode allows.
+  spans    (later)  holds a contiguous run of a split model's layers on MLX
+                    (Phase 3 of the plan). Not built. An Apple node must NOT
+                    declare "spans" until its block server exists.
+
+MLX runs only on the Mac. NVIDIA machines keep PyTorch and Ollama; nothing in
+this contract changes what they run.
+
+alphaweb and cudaweb never run on the same Mac: both listen on 1717.
+
+
+THE APPLE FLOOR
+---------------
+Apple M4 or later (constants.MIN_APPLE_CHIP_GENERATION = 4), the same floor
+NVIDIA PAIR sets. Enforced:
+  - by the coordinator at enrollment, BEFORE the code is spent: any node with
+    backend "mlx" or a platform starting "darwin" must send `chip` matching
+    "Apple M<n>" with n >= 4, or gets 403 with the reason;
+  - again at approval (POST /v1/nodes/<id>/approve), for state written before
+    protocol 2;
+  - by alphaweb itself before it tries (read `sysctl -n machdep.cpu.brand_string`).
+Reference: cudawebdc/engine_access.py apple_chip_refusal().
+
+
+ENROLL - POST http://<coordinator>:31330/v1/enroll   (no auth; the code is it)
+--------------------------------------------------------------------------
+  {
+    "code": "ABCD-EF12-3456",
+    "hostname": "studio-mac",
+    "platform": "darwin-arm64",
+    "protocolVersion": 2,
+    "backend": "mlx",
+    "chip": "Apple M4 Pro",
+    "capabilities": ["engine"],            (default for mlx when omitted)
+    "gpus": [{ "index": 0, "name": "Apple M4 Pro", "backend": "mlx",
+               "vram_total": <bytes>, "vram_free": <bytes>,
+               "compute_capability": "0.0" }],
+    "dataAddress": "<ip>:1717",
+    "engineModels": [{ "id": "qwen3-30b-a3b", "source": "mlx", "context": 32768 }]
+  }
+
+  gpus: ONE entry for the whole chip. vram_total = Metal's recommended working
+    set of unified memory (MLX: mx.metal.device_info()
+    ["max_recommended_working_set_size"], or the current name for it);
+    vram_free = that minus MLX active memory. snake_case - the registry
+    reads these names.
+  ramTotal / ramFree (heartbeat): total memory MINUS the working set, so the
+    same memory is not counted twice.
+  dataAddress: the source address the OS routes toward the coordinator
+    (connected UDP socket, no packet sent), port 1717. Re-derive it every
+    heartbeat from the connection mode in the reply: LAN address in "pair",
+    Tailscale (100.64.0.0/10, a utun* interface on macOS) in "tailscale",
+    either in "pair-tailscale" - LAN when the coordinator is on this LAN.
+  engineModels: what the Mac's OWNER chose to offer (nothing by default).
+    id: <= 200 chars, no "@" (reserved, see PINNING). source: "mlx" | "ollama".
+    At most 64.
+
+  201 -> { nodeId, nodeToken, state ("pending" | "online"), orgId,
+           protocolVersion, backend, capabilities, heartbeatIntervalS }
+  Keep nodeId + nodeToken in userData/cudawebdc-node.json (mode 0600), the
+  same file shape cudaweb uses. The token is shown once.
+  403 -> { error } : bad/used/expired code, chip below M4, unknown backend or
+         capability, invalid engine model.
+
+
+HEARTBEAT - POST /v1/heartbeat   Authorization: Bearer <nodeToken>
+-------------------------------------------------------------------
+Every `nextBeatS` seconds (5 today). Body:
+  { "gpus": [...], "dataAddress": "<ip>:1717", "ramTotal": n, "ramFree": n,
+    "onBattery": bool, "engineModels": [...], "capabilities": [...] }
+  engineModels / capabilities are optional; when sent they replace what the
+  coordinator holds. Backend and chip are fixed at enrollment.
+
+Reply (200):
+  { nodeId, state, approved, acceptsNewSessions, nextBeatS, networkMode,
+    spans: [], layerCount: 0,
+    "engineAccess": { "key": "<engine key>", "mode": "pair-tailscale" } | null }
+
+  engineAccess is null unless this node is approved and active (ONLINE or
+  SUSPECT). Keep key and mode in memory (and userData if you like); never log
+  them, never send them to the renderer.
+  401 -> revoked or forgotten: delete the credentials and stop beating.
+
+  SUSPECT after 6 missed beats (no new requests routed to it), DOWN after 24.
+
+
+THE ENGINE KEY
+--------------
+One per organization, minted by the coordinator, kept in its state file,
+handed in clear to approved nodes on every heartbeat. Rotated when:
+  - the admin changes the connection mode (to a different mode);
+  - the admin revokes, pauses or forgets any node.
+A rotated key reaches every approved node within one heartbeat; a removed
+machine never receives it. The admin's own machine reads it with the admin
+token: GET /v1/engine -> { key, mode }.
+Reference: cudawebdc/coordinator/registry.py engine_access_for(),
+rotate_engine_key().
+
+
+THE ENGINE ROUTE (served by alphaweb on the Mac, port 1717)
+-----------------------------------------------------------
+  GET  /api/cudawebdc/v1/models             OpenAI list of the offered models
+  POST /api/cudawebdc/v1/chat/completions   OpenAI chat completions;
+                                            "stream": true -> SSE chunks,
+                                            "data: [DONE]" at the end
+
+Every call is checked, in this order (engine_access.check_engine_call):
+  1. caller is loopback (this Mac's own app)            -> allow, no key
+  2. this node holds no engine key yet                   -> 503
+  3. Authorization is not "Bearer <current key>"         -> 401
+  4. caller's address is not on a path the mode allows   -> 403
+       pair            the Mac's own LAN subnet(s)
+       pair-tailscale  its LAN subnet(s) or 100.64.0.0/10
+       tailscale       100.64.0.0/10 only
+     A private address OUTSIDE the Mac's own subnets is not "the LAN".
+  Error bodies: { "error": { "message": "<why>", "type": "engine_access" } }.
+  The message is shown to the cudaweb user as-is; make it say what to fix.
+
+  A model that is not offered -> 404. Busy or not loaded yet -> 503 (cudaweb
+  then tries the next machine offering the same model).
+  Read the whole request body before answering, refused or not (keep-alive).
+Reference implementation: cudawebDC/tests/fake_mac_node.py.
+
+
+HOW CUDAWEB ROUTES TO IT
+------------------------
+client/lib/cudawebdc/engines.js, used by client/app/api/cudawebdc/v1/*:
+
+  GET /api/cudawebdc/v1/models lists each engine model once, with
+    cudawebdc.placement = "engine" and the machines serving it. Models loaded
+    on this machine or placed across the cluster are listed first and keep
+    their own paths for the same id.
+  POST /api/cudawebdc/v1/chat/completions with such a model:
+    candidates = ONLINE nodes with a dataAddress offering it;
+    order      = fewest requests this process has in flight to it, then hostname;
+    call       = http://<dataAddress>/api/cudawebdc/v1/chat/completions with
+                 Bearer <engine key> and the client's body (model rewritten to
+                 the plain id); streamed through unchanged;
+    next node  on connection failure or 503; 401/403 returned as they are.
+    Header X-Cudawebdc-Engine-Node names the machine that answered.
+  The PAIR engine adapter (08) lists whatever this endpoint lists, so an
+  Apple node's models reach every NVIDIA PAIR device with no PAIR change.
+
+PINNING: "<model>@<hostname>" sends the request to that machine only, and is
+404 when no online engine node by that name offers the model.
+
+
+PLACEMENT
+---------
+Only nodes whose capabilities include "spans" are given layers - by the
+solver (placement.budgets_for) and by an admin's manual placement (400).
+A swarm of engine-only machines gets a placement error that says so.
+For a span-capable Apple node (Phase 3) the budget is the working set less
+10% (MLX_MEMORY_HEADROOM), with no RAM offload added: it is the same memory.
+
+
+PROTOCOL 1 COMPATIBILITY
+------------------------
+Every field above is optional. A cudaweb machine that sends none of them is
+recorded as backend "cuda", capabilities ["spans"], no engine models - exactly
+as before. The extra fields in replies are ignored by older clients.
+
+
+BLOCK CONTRACT (for Phase 3 - existing, unchanged)
+--------------------------------------------------
+Peers reach a node's layers at http://<dataAddress>/api/cudawebdc/v1/blocks/...
+which the node's app forwards to its block server on 127.0.0.1:31333:
+  GET  has?model=     GET health     POST load {model,start,end}
+  POST unload {model} POST forward    POST session/close
+forward: body = raw little-endian tensor bytes; headers X-Model-Id,
+X-Block-Start, X-Block-End, X-Session-Id, X-Tensor-Shape (JSON list),
+X-Tensor-Dtype, X-Tensor-Wire-Dtype (bfloat16 travels as float32). Node token
+required on load, unload and forward. See server/handler.py; 04.
+
+
+VERIFIED (2026-10-11, Windows, test copy, branch alphaweb-integration)
+---------------------------------------------------------------------
+  - cudawebDC suite: 103 passed (67 existing unchanged + 36 new in
+    tests/test_apple_engine_nodes.py).
+  - End to end with a test coordinator (31340), the Phase 0 Next server
+    (1718) and two stand-in Macs (one on the Wi-Fi address, one on the
+    Tailscale address):
+      engine models listed; whole and streamed chat answered by the Mac;
+      pinning; unknown pin -> 404; no key / wrong key -> 401;
+      mode tailscale -> LAN call 403, Tailscale call 200;
+      mode pair -> Tailscale call 403, LAN call 200;
+      every mode change rotated the key on both Macs within one beat;
+      4 parallel requests split 2/2 across two Macs;
+      revoke -> that Mac dropped its credentials, its models left the list,
+      the other Mac received a new key;
+      placement panel and solver leave engine-only Macs out;
+      the heartbeat route keeps the key out of the window's reply.
+NOT verified:
+  - through NVIDIA PAIR: PAIR on this machine points at the installed cudaweb
+    (old code); testing it needs the Phase 0 build installed;
+  - the Nodes page visually (it needs an alphaweb sign-in); it compiles and
+    the data it shows was checked through /api/cudawebdc/nodes;
+  - anything on a real Mac (Phases 1-2).
+
+
+LIMITS
+------
+  - The M4 floor is policy, checked against what the machine says it is; a
+    modified client could lie. The trust decision is still the admin's
+    approval, as for every node.
+  - The engine key is shared by the organization: any approved machine can
+    use any engine node. Per-node keys are a possible later refinement.
+  - Plain HTTP. On anything but a trusted LAN, use Tailscale (05, 06).
+  - In-flight counts are per cudaweb process, not cluster-wide.
