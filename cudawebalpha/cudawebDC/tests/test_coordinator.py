@@ -497,3 +497,41 @@ def test_a_refused_post_does_not_poison_the_connection(coordinator):
         assert json.loads(body.decode())["nodes"]
     finally:
         conn.close()
+
+
+def test_network_mode_defaults_to_pair_and_tailscale(coordinator):
+    base, _ = coordinator
+    assert call(base, "GET", "/v1/network") == (200, {"mode": "pair-tailscale"})
+    assert call(base, "GET", "/v1/health")[1]["networkMode"] == "pair-tailscale"
+
+
+def test_only_an_admin_changes_the_network_mode(coordinator):
+    base, _ = coordinator
+    status, _ = call(base, "POST", "/v1/network", {"mode": "tailscale"})
+    assert status == 401
+    status, _ = call(base, "POST", "/v1/network", {"mode": "wifi"}, token="admin-secret")
+    assert status == 400
+    assert call(base, "POST", "/v1/network", {"mode": "pair"}, token="admin-secret") == (
+        200,
+        {"mode": "pair"},
+    )
+    assert call(base, "GET", "/v1/network")[1]["mode"] == "pair"
+
+
+def test_nodes_learn_the_network_mode_from_their_heartbeat(coordinator):
+    """A mode change reaches members on their next beat; nobody re-joins."""
+    base, _ = coordinator
+    _, issued = call(base, "POST", "/v1/enroll/code", {"kind": "member"}, token="admin-secret")
+    _, enrolled = enroll_a_child(base, issued["code"])
+    token = enrolled["nodeToken"]
+
+    assert call(base, "POST", "/v1/heartbeat", {}, token=token)[1]["networkMode"] == "pair-tailscale"
+    call(base, "POST", "/v1/network", {"mode": "tailscale"}, token="admin-secret")
+    assert call(base, "POST", "/v1/heartbeat", {}, token=token)[1]["networkMode"] == "tailscale"
+
+
+def test_network_mode_survives_a_restart(coordinator, tmp_path):
+    base, _ = coordinator
+    call(base, "POST", "/v1/network", {"mode": "pair"}, token="admin-secret")
+    reloaded = Registry(data_dir=str(tmp_path), org_id="org-test", admin_token="admin-secret")
+    assert reloaded.network_mode() == "pair"

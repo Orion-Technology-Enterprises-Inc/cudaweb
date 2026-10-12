@@ -56,7 +56,12 @@ PAIR's LAN-only discovery cannot reach.
      ~/.lmstudio and its delete_model removes files; both are replaced.
    PAIR reads manifests at start: restart PAIR after registering.
    UI: API Manager > NVIDIA PAIR card > "Serve cudaweb through PAIR" (opt-in,
-   with a warning that it takes the LM Studio slot) and "Stop serving".
+   with a warning that it takes the LM Studio slot) and "Stop serving"; also
+   offered on the Organization tab's connection card in the PAIR modes.
+
+   Organization tab > Connection (PAIR / PAIR + Tailscale / Tailscale only)
+   keeps cudawebDC traffic between same-network machines on the local network
+   PAIR uses rather than Tailscale. See 05, CONNECTION MODE.
    Route: app/api/pair (GET status; POST register/unregister, loopback only).
 
 2) cudaweb USING PAIR

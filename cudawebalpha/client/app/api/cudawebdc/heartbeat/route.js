@@ -4,7 +4,8 @@ import fs from 'fs';
 import path from 'path';
 
 import { probeGpus, toWireGpus } from '@/lib/hardware';
-import { rememberCoordinatorUrl } from '@/lib/messaging/peers';
+import { peerPort, rememberCoordinatorUrl } from '@/lib/messaging/peers';
+import { bestDataAddress } from '@/lib/network/overlay';
 
 /**
  * Keep this machine present on its organization's node network.
@@ -88,6 +89,30 @@ async function localGpus() {
   return gpuProbe;
 }
 
+// The organization's network mode, from the coordinator's last reply.
+let networkMode = null;
+
+/**
+ * The address peers should use for this machine, worked out every beat.
+ *
+ * Re-derived rather than replayed from enrollment so that a change of network
+ * mode by the admin - or a new DHCP lease - takes effect on the next beat
+ * instead of needing the machine to join again.
+ */
+async function currentDataAddress(base, fallback) {
+  let host = null;
+  try {
+    host = new URL(base).hostname;
+  } catch (_) {
+    host = null;
+  }
+  try {
+    return (await bestDataAddress(peerPort(), host, networkMode)) || fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
 export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   const base = String(body.coordinatorUrl || '').replace(/\/+$/, '');
@@ -103,7 +128,8 @@ export async function POST(request) {
   // this window. That is what keeps a machine on the network while it is busy
   // generating a dataset - the renderer's timers slip under load, and the beat
   // that matters is the one nothing else is competing with.
-  rememberForMainProcess(body);
+  const dataAddress = await currentDataAddress(base, String(body.dataAddress || ''));
+  rememberForMainProcess({ ...body, dataAddress });
 
   const hardware = await localGpus();
 
@@ -120,7 +146,7 @@ export async function POST(request) {
             ? body.gpus
             : undefined,
         onBattery: Boolean(body.onBattery),
-        dataAddress: String(body.dataAddress || ''),
+        dataAddress,
         // Reported every beat so the cluster's combined budget reflects the
         // machines actually present. Free RAM moves constantly, which is
         // exactly why it is sent on the beat rather than only at enrollment.
@@ -153,10 +179,12 @@ export async function POST(request) {
     // restart on a machine joined by hand with a code, where there is no
     // control-plane discovery to ask.
     rememberCoordinatorUrl(base);
+    if (payload.networkMode) networkMode = payload.networkMode;
 
     return NextResponse.json({
       joined: true,
       ...payload,
+      dataAddress,
       // What this machine just reported about itself, so the tab can show why
       // a node holds no layers without a second round trip.
       gpuCount: hardware.gpus.length,

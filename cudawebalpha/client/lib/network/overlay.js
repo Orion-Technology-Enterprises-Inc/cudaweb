@@ -1,6 +1,8 @@
 import dgram from 'dgram';
 import os from 'os';
 
+import { modeAllows } from './modes';
+
 /**
  * Which of this machine's addresses another machine can actually reach.
  *
@@ -65,9 +67,11 @@ function looksLikeTunnel(name) {
  * Every usable address on this machine, best first.
  *
  * kind is 'overlay' when the address will route between networks, 'lan' when
- * it only works on the same network.
+ * it only works on the same network. With a network mode (see ./modes) only
+ * the kinds it allows are returned, LAN first when LAN is allowed: a machine
+ * on the same network reaches it directly, which is faster than Tailscale.
  */
-export function addressCandidates() {
+export function addressCandidates(mode = null) {
   const interfaces = os.networkInterfaces();
   const found = [];
 
@@ -92,19 +96,48 @@ export function addressCandidates() {
           : tunnelName
             ? `interface name looks like a tunnel (${name})`
             : 'private network address',
-        virtual: VIRTUAL_HINTS.test(name)
+        virtual: VIRTUAL_HINTS.test(name),
+        cidr: net.cidr || null
       });
     }
   }
 
-  // Overlay first - it is the only kind that reaches another network. Then
-  // real adapters before virtual ones.
+  // Without a mode: overlay first - it is the only kind that reaches another
+  // network. With one: LAN first, since a peer that can use it is on this
+  // network and an unreachable LAN candidate fails fast. Then real adapters
+  // before virtual ones.
+  const firstKind = mode && modeAllows(mode, 'lan') ? 'lan' : 'overlay';
   found.sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind === 'overlay' ? -1 : 1;
+    if (a.kind !== b.kind) return a.kind === firstKind ? -1 : 1;
     return Number(a.virtual) - Number(b.virtual);
   });
 
-  return found;
+  return mode ? found.filter(c => modeAllows(mode, c.kind)) : found;
+}
+
+/** Is `ip` inside the subnet of one of this machine's interfaces? */
+export function onLocalNetwork(ip) {
+  return addressCandidates().some(c => {
+    if (c.kind !== 'lan' || !c.cidr) return false;
+    const [base, bits] = c.cidr.split('/');
+    return inCidr(ip, { base: toOctets(base), bits: Number(bits) });
+  });
+}
+
+/**
+ * Order a coordinator's published endpoints for a machine joining it.
+ *
+ * A LAN endpoint on this machine's own subnet is the same network: try it
+ * first, it is the direct path. Then overlay. LAN endpoints on other subnets
+ * last - from here they are usually another building's private address.
+ */
+export function orderForJoin(candidates) {
+  const rank = c => {
+    const host = String(c.address || '').replace(/^https?:\/\//, '').split(':')[0];
+    if (c.kind !== 'overlay' && onLocalNetwork(host)) return 0;
+    return c.kind === 'overlay' ? 1 : 2;
+  };
+  return [...candidates].sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -157,21 +190,22 @@ export function routeSourceAddress(host, port = 9) {
  * host:port other machines should use to reach this one.
  *
  * Prefers the address that actually routes to `towardHost` (the coordinator
- * being joined), then the best ranked non-virtual candidate.
+ * being joined) when the network mode allows its kind, then the best ranked
+ * non-virtual candidate the mode allows.
  */
-export async function bestDataAddress(port, towardHost = null) {
+export async function bestDataAddress(port, towardHost = null, mode = null) {
+  const ranked = addressCandidates(mode);
   if (towardHost) {
     const routed = await routeSourceAddress(towardHost);
-    if (routed) return `${routed}:${port}`;
+    if (routed && (!mode || ranked.some(c => c.address === routed))) return `${routed}:${port}`;
   }
-  const ranked = addressCandidates();
   const pick = ranked.find(c => !c.virtual) || ranked[0];
   return pick ? `${pick.address}:${port}` : '';
 }
 
 /** Candidates as host:port, best first. */
-export function candidateEndpoints(port) {
-  return addressCandidates().map(c => ({ ...c, endpoint: `${c.address}:${port}` }));
+export function candidateEndpoints(port, mode = null) {
+  return addressCandidates(mode).map(c => ({ ...c, endpoint: `${c.address}:${port}` }));
 }
 
 /** Is this machine on an overlay that reaches other networks? */

@@ -4,6 +4,7 @@ import { API_BASE_URL } from '@/lib/config';
 import { rememberCoordinatorUrl } from '@/lib/messaging/peers';
 import { logDiagnostic } from '@/lib/diagnostics';
 import { candidateEndpoints, reachabilityAdvice } from '@/lib/network/overlay';
+import { DEFAULT_NETWORK_MODE } from '@/lib/network/modes';
 
 /**
  * Find this organization's node network, and join it without being asked.
@@ -45,13 +46,27 @@ function adminToken() {
  * address could not be reached no matter how many ports were opened. An
  * overlay address, when one exists, is the only kind that crosses networks.
  */
-function candidateEndpointsFor(port) {
-  return candidateEndpoints(port).map(({ endpoint, kind, reason, interface: iface }) => ({
+function candidateEndpointsFor(port, mode) {
+  return candidateEndpoints(port, mode).map(({ endpoint, kind, reason, interface: iface }) => ({
     address: endpoint,
     kind,
     reason,
     interface: iface
   }));
+}
+
+/** The organization's network mode, as this machine's coordinator holds it. */
+async function networkModeHere() {
+  try {
+    const res = await fetch(`${LOCAL_COORDINATOR}/v1/network`, {
+      signal: AbortSignal.timeout(1200),
+      cache: 'no-store'
+    });
+    const body = await res.json().catch(() => ({}));
+    return (res.ok && body.mode) || DEFAULT_NETWORK_MODE;
+  } catch {
+    return DEFAULT_NETWORK_MODE;
+  }
 }
 
 async function coordinatorRunningHere() {
@@ -120,8 +135,19 @@ export async function POST(request) {
 
   // --- admin machine: publish where we are -------------------------------
   if (isHost && adminToken()) {
-    const candidates = candidateEndpointsFor(31330);
+    const mode = await networkModeHere();
+    const candidates = candidateEndpointsFor(31330, mode);
     const advice = reachabilityAdvice();
+    // PAIR mode is local-network-only by choice, so that is not a warning.
+    const reachableBeyondLan = candidates.some(c => c.kind === 'overlay');
+    const modeAdvice =
+      mode === 'pair'
+        ? 'PAIR mode: only machines on this network can join. Switch to PAIR + Tailscale ' +
+          'to also reach machines elsewhere.'
+        : mode === 'tailscale' && !reachableBeyondLan
+          ? 'Tailscale only is selected, but this machine has no Tailscale address. Install ' +
+            'Tailscale and sign in, or choose a PAIR mode.'
+          : advice.message;
     // Best candidate stays in `address` for older clients.
     const address = candidates[0]?.address || '';
     let joinCode = null;
@@ -181,6 +207,7 @@ export async function POST(request) {
             addresses: candidates,
             published: false,
             joinCode,
+            networkMode: mode,
             error: message,
             // The manual path still works, and the code is right here.
             remedy: missing ? 'enroll-by-code' : 'control-plane-refused'
@@ -204,9 +231,10 @@ export async function POST(request) {
     // Say plainly when this machine can only be reached locally. Without it,
     // a member on another network gets a connection error that reads as a
     // firewall problem and sends everyone looking in the wrong place.
-    if (!advice.overlay) {
+    if (!reachableBeyondLan && mode !== 'pair') {
       logDiagnostic('cudawebdc.discover', 'coordinator has no address that crosses networks', {
-        candidates
+        candidates,
+        mode
       });
     }
 
@@ -216,8 +244,9 @@ export async function POST(request) {
       addresses: candidates,
       published: true,
       joinCode,
-      reachableBeyondLan: advice.overlay,
-      advice: advice.message
+      networkMode: mode,
+      reachableBeyondLan,
+      advice: modeAdvice
     });
   }
 

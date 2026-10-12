@@ -34,6 +34,18 @@ DEFAULT_GATEWAY_PORT = 31331
 DEFAULT_DATA_PORT = 31332
 """Data plane: activation tensors between block servers. Framed binary."""
 
+# --- network mode -------------------------------------------------------------
+
+NETWORK_MODES = ("pair", "pair-tailscale", "tailscale")
+"""Which addresses nodes advertise for block traffic, set by the org admin.
+
+pair            local network only (the network NVIDIA PAIR pairs over)
+pair-tailscale  local network to machines on the same network, Tailscale to the rest
+tailscale       Tailscale overlay only
+"""
+
+DEFAULT_NETWORK_MODE = "pair-tailscale"
+
 
 # --- dtype policy -----------------------------------------------------------
 

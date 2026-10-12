@@ -71,6 +71,32 @@ A node registers `<ip>:1717` at enrollment; heartbeats repeat it.
   address toward a LAN host.
 
 
+CONNECTION MODE (Organization tab, top right)
+---------------------------------------------
+The org admin picks how machines reach each other for block traffic:
+
+  PAIR              local network only - the Wi-Fi/LAN NVIDIA PAIR pairs over.
+  PAIR + Tailscale  (default) same-network machines connect directly over
+                    Wi-Fi/LAN; machines on other networks use Tailscale.
+  Tailscale only    every machine uses its Tailscale address.
+
+A direct LAN path skips WireGuard and any relay, so it is faster than
+Tailscale between machines in the same place. The mode lives in the admin's
+coordinator (registry state, GET/POST /v1/network) and rides on every
+heartbeat reply. It decides:
+  - which coordinator addresses are published (discover route): only the
+    allowed kinds, LAN first when LAN is allowed;
+  - each node's dataAddress, re-derived on every beat (heartbeat route,
+    lib/network/overlay.js bestDataAddress), so a change applies within a
+    beat or two without re-joining.
+A joining machine tries a coordinator LAN address on its own subnet first,
+then overlay, then other LAN addresses (orderForJoin).
+The card under the selector shows this machine's LAN address, NVIDIA PAIR
+(installed / running / cudaweb served through it) and its Tailscale address.
+PAIR itself routes whole requests between paired machines; cudawebDC's layer
+traffic does not pass through PAIR - the mode only picks the network path.
+
+
 TAILSCALE
 ---------
 cudaweb does not implement a VPN, relay or NAT traversal. It detects an

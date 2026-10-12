@@ -18,7 +18,7 @@ import os from 'os';
 import { logDiagnostic } from '@/lib/diagnostics';
 import { probeHardware, toWireGpus } from '@/lib/hardware';
 import { peerPort, rememberCoordinatorUrl } from '@/lib/messaging/peers';
-import { bestDataAddress } from '@/lib/network/overlay';
+import { bestDataAddress, orderForJoin } from '@/lib/network/overlay';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -63,17 +63,19 @@ export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   const code = String(body.code || '').trim().toUpperCase();
 
-  // Every endpoint the coordinator published, best first. A single address
-  // fails whenever the two machines are not on the same network - a private
-  // LAN address is not routable from another connection, however the firewall
-  // is configured - so an overlay candidate is tried before the LAN one.
+  // Every endpoint the coordinator published. A LAN address on this machine's
+  // own subnet is tried first - same network, direct and fastest - then
+  // overlay, then other LAN addresses, which from another network are
+  // usually unroutable however the firewall is configured.
   const rawCandidates = Array.isArray(body.addresses) && body.addresses.length
     ? body.addresses.map(c => (typeof c === 'string' ? { address: c, kind: 'lan' } : c))
     : [{ address: body.coordinatorUrl, kind: 'lan' }];
 
-  const candidates = rawCandidates
-    .map(c => ({ ...c, base: normalizeCoordinator(c.address) }))
-    .filter(c => c.base);
+  const candidates = orderForJoin(
+    rawCandidates
+      .map(c => ({ ...c, base: normalizeCoordinator(c.address) }))
+      .filter(c => c.base)
+  );
 
   const base = candidates[0]?.base || null;
 

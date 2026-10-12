@@ -47,7 +47,7 @@ import time
 from dataclasses import asdict
 from typing import Any, Optional
 
-from ..constants import MIN_SUPPORTED_PROTOCOL, PROTOCOL_VERSION
+from ..constants import DEFAULT_NETWORK_MODE, MIN_SUPPORTED_PROTOCOL, NETWORK_MODES, PROTOCOL_VERSION
 from ..data_structures import GpuInfo, NodeProfile, NodeRole, NodeState, Span
 
 DEFAULT_CODE_TTL_S = 900.0
@@ -104,6 +104,7 @@ class Registry:
         self._node_token_hashes: dict[str, str] = {}   # node_id -> sha256(token)
         self._codes: dict[str, dict[str, Any]] = {}    # sha256(code) -> metadata
         self._loaded_model: Optional[dict[str, Any]] = None
+        self._network_mode: str = DEFAULT_NETWORK_MODE
 
         os.makedirs(data_dir, exist_ok=True)
         self._load()
@@ -136,6 +137,8 @@ class Registry:
         self._node_token_hashes = dict(state.get("node_token_hashes", {}))
         self._codes = dict(state.get("codes", {}))
         self._loaded_model = state.get("loaded_model") or None
+        mode = state.get("network_mode")
+        self._network_mode = mode if mode in NETWORK_MODES else DEFAULT_NETWORK_MODE
 
         for raw in state.get("nodes", []):
             gpus = [_gpu_from_dict(g) for g in raw.pop("gpus", [])]
@@ -197,6 +200,7 @@ class Registry:
             "node_token_hashes": self._node_token_hashes,
             "codes": self._codes,
             "loaded_model": self._loaded_model,
+            "network_mode": self._network_mode,
             "nodes": [self._node_to_dict(n) for n in self._nodes.values()],
         }
         # Written via a temp file in the same directory and renamed, so a
@@ -466,6 +470,23 @@ class Registry:
     def loaded_model(self) -> Optional[dict[str, Any]]:
         with self._lock:
             return self._loaded_model
+
+    def network_mode(self) -> str:
+        with self._lock:
+            return self._network_mode
+
+    def set_network_mode(self, mode: str) -> str:
+        """Set which addresses the organization's nodes advertise.
+
+        Nodes read it from every heartbeat reply and re-derive their data
+        address, so a change reaches the whole swarm within a beat or two.
+        """
+        if mode not in NETWORK_MODES:
+            raise ValueError(f"network mode must be one of {', '.join(NETWORK_MODES)}")
+        with self._lock:
+            self._network_mode = mode
+            self._save()
+            return mode
 
     def set_loaded_model(self, model: Optional[dict[str, Any]]) -> None:
         """Record what this cluster is holding, durably.

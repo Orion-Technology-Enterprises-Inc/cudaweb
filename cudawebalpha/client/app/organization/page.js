@@ -33,6 +33,11 @@ import StarIcon from '@mui/icons-material/Star';
 import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/useAuth';
+import {
+  ConnectionModeSelect,
+  ConnectionStatusCard,
+  useNetworkConnection
+} from '@/components/organization/NetworkConnection';
 
 const GB = 1024 ** 3;
 
@@ -111,7 +116,7 @@ export default function OrganizationPage() {
   // Publish this machine's coordinator address and read back what members
   // will discover. Runs on mount so the address shown is the live one rather
   // than something typed in once and left to drift.
-  useEffect(() => {
+  const publishCoordinator = useCallback(() => {
     // The hook itself is unconditional - it has to be - but publishing this
     // machine's address is an administrator's action, so the WORK is gated
     // rather than the hook. Somebody who cannot see this page should not
@@ -124,6 +129,13 @@ export default function OrganizationPage() {
       .then(d => setCoordinator(d))
       .catch(() => setCoordinator(null));
   }, [isOrgAdmin]);
+
+  useEffect(() => {
+    publishCoordinator();
+  }, [publishCoordinator]);
+
+  // A new connection mode changes which addresses are published, so republish.
+  const connection = useNetworkConnection(publishCoordinator);
 
   const removeMember = async (member) => {
     const label = member.email || member.username || member.user_id;
@@ -236,10 +248,18 @@ export default function OrganizationPage() {
             This machine is the parent node — it leads the cudawebDC network for this organization.
           </Typography>
         </Box>
-        <Button startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
-          Refresh
-        </Button>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Typography variant="body2" color="text.secondary">
+            Connection
+          </Typography>
+          <ConnectionModeSelect {...connection} />
+          <Button startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
+            Refresh
+          </Button>
+        </Stack>
       </Stack>
+
+      <ConnectionStatusCard info={connection.info} refresh={connection.refresh} />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -327,7 +347,7 @@ export default function OrganizationPage() {
                 opening ports. Saying so here prevents that hunt.
               */}
               {coordinator.reachableBeyondLan === false && (
-                <Alert severity="warning" sx={{ mt: 2 }}>
+                <Alert severity={coordinator.networkMode === 'pair' ? 'info' : 'warning'} sx={{ mt: 2 }}>
                   <AlertTitle>Reachable on this network only</AlertTitle>
                   {coordinator.advice ||
                     'This machine has only a local network address. Members on a different ' +
@@ -336,7 +356,9 @@ export default function OrganizationPage() {
               )}
               {coordinator.reachableBeyondLan === true && (
                 <Typography variant="caption" color="success.main" display="block" sx={{ mt: 1 }}>
-                  On an overlay network — members can join from any internet connection.
+                  {coordinator.networkMode === 'pair-tailscale'
+                    ? 'Members on this network connect directly; members elsewhere join over Tailscale.'
+                    : 'On an overlay network — members can join from any internet connection.'}
                 </Typography>
               )}
             </>

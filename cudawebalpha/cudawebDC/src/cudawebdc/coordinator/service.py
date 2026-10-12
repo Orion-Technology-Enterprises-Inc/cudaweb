@@ -206,6 +206,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _route(self, method: str, path: str) -> Optional[Callable[[], None]]:
         routes: dict[tuple[str, str], Callable[[], None]] = {
             ("GET", "/v1/health"): self._health,
+            ("GET", "/v1/network"): self._get_network,
+            ("POST", "/v1/network"): self._set_network,
             ("GET", "/v1/nodes"): self._list_nodes,
             ("POST", "/v1/enroll"): self._enroll,
             ("POST", "/v1/enroll/code"): self._mint_code,
@@ -309,8 +311,24 @@ class _Handler(BaseHTTPRequestHandler):
                 "connected": sum(1 for n in nodes if n.connected),
                 "pending": sum(1 for n in nodes if n.state is NodeState.PENDING),
                 "heartbeatIntervalS": HEARTBEAT_INTERVAL_S,
+                "networkMode": reg.network_mode(),
             },
         )
+
+    def _get_network(self) -> None:
+        """Readable without a token, like /v1/health: it is not a secret."""
+        self._send(200, {"mode": self.state.registry.network_mode()})
+
+    def _set_network(self) -> None:
+        if not self._require_admin():
+            return
+        try:
+            mode = self.state.registry.set_network_mode(str(self._read_json().get("mode") or ""))
+        except ValueError as exc:
+            self._send(400, {"error": str(exc)})
+            return
+        logger.info("network mode set to %s", mode)
+        self._send(200, {"mode": mode})
 
     def _list_nodes(self) -> None:
         """Membership.
@@ -413,6 +431,8 @@ class _Handler(BaseHTTPRequestHandler):
                 "approved": node.state is not NodeState.PENDING,
                 "acceptsNewSessions": node.accepts_new_sessions,
                 "nextBeatS": HEARTBEAT_INTERVAL_S,
+                # Nodes re-derive the data address they advertise from this.
+                "networkMode": self.state.registry.network_mode(),
             },
         )
 
