@@ -309,6 +309,8 @@ app.whenReady().then(async () => {
       // renderer, which is not: a machine running a dataset generation was
       // dropping off the network precisely because it was busy working.
       require("./modules/node-heartbeat").startNodeHeartbeat(app);
+      // Revokes machines NVIDIA PAIR has removed, on the machine that hosts.
+      require("./modules/pair-sync").startPairSync(port);
     } catch (err) {
       console.error("[Main] could not establish the coordinator admin token:", err.message);
     }
@@ -730,6 +732,7 @@ app.on("before-quit", async () => {
 
   try {
     require("./modules/node-heartbeat").stopNodeHeartbeat();
+    require("./modules/pair-sync").stopPairSync();
   } catch (error) {
     console.error("[Main] Failed to stop the node heartbeat:", error);
   }

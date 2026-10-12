@@ -36,6 +36,7 @@ import { useAuth } from '@/hooks/useAuth';
 import {
   ConnectionModeSelect,
   ConnectionStatusCard,
+  PairClusterCard,
   useNetworkConnection
 } from '@/components/organization/NetworkConnection';
 
@@ -260,6 +261,7 @@ export default function OrganizationPage() {
       </Stack>
 
       <ConnectionStatusCard info={connection.info} refresh={connection.refresh} />
+      <PairClusterCard />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>

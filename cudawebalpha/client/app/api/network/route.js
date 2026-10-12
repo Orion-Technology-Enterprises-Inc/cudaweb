@@ -49,6 +49,10 @@ export async function GET() {
     pair: {
       installed: pairInfo.installed,
       running: pairInfo.running,
+      // Ready = PAIR's Ollama answering. LM Studio is not needed.
+      ready: pairInfo.ready,
+      ollamaUrl: pairInfo.ollama.url,
+      cluster: pairInfo.cluster,
       registered: pairInfo.cudawebEngine.registered
     }
   });

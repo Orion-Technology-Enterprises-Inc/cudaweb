@@ -59,6 +59,9 @@ export default function AppLayout({
   // belong to.
   useEffect(() => {
     let cancelled = false;
+    // In an NVIDIA PAIR cluster the slow cadence is a minute, not five, so a
+    // machine PAIR adds joins cudaweb's network within about a minute.
+    let pairActive = false;
 
     const discover = async () => {
       const token =
@@ -66,12 +69,32 @@ export default function AppLayout({
       if (!token) return false;
 
       try {
+        let joinedTo = null;
+        try {
+          joinedTo = JSON.parse(localStorage.getItem('cudaweb_node_credentials') || 'null')?.coordinatorUrl || null;
+        } catch {
+          joinedTo = null;
+        }
         const res = await fetch('/api/cudawebdc/discover', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ joinedTo })
         });
         const data = await res.json().catch(() => ({}));
         if (cancelled || !res.ok) return false;
+        pairActive = Boolean(data.pair);
+
+        // NVIDIA PAIR decided: this machine joins the cudaweb machine PAIR's
+        // cluster elected, by PAIR identity, with no code to type. The route
+        // did the join; keep what it was issued so the heartbeat below starts.
+        if (data.via === 'pair' && data.role === 'member') {
+          if (data.alreadyJoined) return true;
+          if (data.credentials?.nodeToken) {
+            localStorage.setItem('cudaweb_node_credentials', JSON.stringify(data.credentials));
+            return true;
+          }
+          return false;
+        }
 
         // Nothing this loop does can help: the control plane has no
         // coordinator directory to publish into or read from. Retrying every
@@ -145,7 +168,7 @@ export default function AppLayout({
       const ok = await discover();
       if (cancelled) return;
       if (ok && !settled) settled = true;
-      timer = setTimeout(tick, settled ? 300000 : 15000);
+      timer = setTimeout(tick, settled ? (pairActive ? 60000 : 300000) : 15000);
     };
 
     tick();

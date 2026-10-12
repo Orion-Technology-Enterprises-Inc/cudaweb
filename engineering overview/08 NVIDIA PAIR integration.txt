@@ -25,14 +25,61 @@ Consequence: a machine never dials another machine's PAIR port. Each machine
 talks to its own PAIR; PAIR carries the request to a paired node.
 
 
-HOW CUDAWEB FITS
-----------------
-PAIR today routes only to Ollama and LM Studio. cudaweb's position is the
-alternative to LM Studio for people who need more than chat - and the one
-engine whose models can span machines on other networks via Tailscale, which
-PAIR's LAN-only discovery cannot reach.
+HOW CUDAWEB FITS (revised 2026-10-11)
+------------------------------------
+cudaweb works with PAIR THROUGH OLLAMA. LM Studio is not needed.
+  - Requests: the Ollama provider (11434) is PAIR's router; each request goes
+    to whichever paired machine has the model - including an Apple Mac running
+    PAIR + Ollama (and alphaweb).
+  - Publishing: models cudaweb trains go to this machine's Ollama engine
+    (11435 when PAIR is present, see 3), which shares them with the cluster.
+  - Status: PAIR is "ready" when its Ollama facade answers
+    (lib/pair/pair.js pairStatus().ready). Nothing prompts for the LM Studio
+    slot any more; the Organization tab no longer offers it.
 
-1) cudaweb AS A PAIR ENGINE
+PAIR'S CLUSTER IS CUDAWEB'S NODE NETWORK (lib/pair/cluster.js, membership.js)
+----------------------------------------------------------------------------
+Why: machines found each other through a coordinator directory on the alphaweb
+control plane (PUT/GET /org/coordinator). It was never deployed - every call
+answers 404 - so every machine hosted its own coordinator, and an owner signed
+in on two machines had two "admin" machines, each a cluster of one. Seen on
+2026-10-11: sagax and j3d1 both hosting, both in one PAIR cluster.
+
+Now, when a machine is in a PAIR cluster, PAIR decides:
+  - Read from PAIR's own files, never written: settings.json (cluster_id,
+    cluster_friendly_name), cluster/identity.json, cluster/members.json
+    (state "member", same cluster), cluster/tombstones.json,
+    cluster/trusted/<uuid>.json (each member's pinned Ed25519 certificate and
+    fingerprint). Missing or unreadable files = no cluster = old behaviour.
+  - ONE host: the member the cluster is named after (its founder) if it runs
+    cudaweb, else the lowest PAIR node uuid among members running cudaweb.
+    Every machine reaches the same answer. A member "runs cudaweb" if its app
+    answers GET http://<ip>:1717/api/pair/identity (or, older builds, /api/pair).
+  - JOIN without a code (discover route, member side; /api/pair/join, host):
+      hello  member nonce -> host returns a challenge, signed by the host's
+             PAIR key over (nonce, challenge); member verifies with its pin
+      prove  member signs the challenge with its PAIR key -> host verifies
+             against ITS pin and PAIR's member list, checks the caller's
+             address is the one PAIR records, mints a single-use member code
+             (2 min), signs (challenge, code)
+             member enrolls with the code through /api/cudawebdc/join as usual
+      bind   member signs (bind challenge, nodeId) -> host records
+             PAIR uuid -> cudaweb node in userData/pair-links.json
+    Every signed message starts "cudaweb-pair-join/v1" and binds purpose,
+    cluster, both uuids, the nonce and the payload. Challenges are single-use
+    (1 min). The PAIR private key is read only to sign these; never logged,
+    returned or sent.
+  - LEAVE: electron/modules/pair-sync.js asks the host's app to reconcile
+    every 30 s; a linked node whose PAIR member is gone (removed, tombstoned,
+    or the cluster changed) is revoked.
+  - The renderer's discovery loop runs every minute (not five) while PAIR is
+    active, so a machine PAIR adds joins within about a minute.
+  - UI: Organization tab > "NVIDIA PAIR cluster" lists each PAIR machine, what
+    it runs (cudaweb / older cudaweb / PAIR only) and its standing.
+Both cudaweb machines need this build for the automatic join; an older build
+is shown as "needs the update to join" (an enrollment code still works).
+
+1) OPTIONAL: cudaweb AS A PAIR ENGINE (LM Studio slot - not needed with Ollama)
    electron/modules/pair-engine.js - an HTTP server on 127.0.0.1:31334 in the
    app's main process, speaking LM Studio's contract to PAIR:
      GET  /v1/models           OpenAI list; PAIR's ready + health probe
@@ -55,9 +102,10 @@ PAIR's LAN-only discovery cannot reach.
      LM Studio's destructive pieces neutralised - its uninstall deletes
      ~/.lmstudio and its delete_model removes files; both are replaced.
    PAIR reads manifests at start: restart PAIR after registering.
-   UI: API Manager > NVIDIA PAIR card > "Serve cudaweb through PAIR" (opt-in,
-   with a warning that it takes the LM Studio slot) and "Stop serving"; also
-   offered on the Organization tab's connection card in the PAIR modes.
+   UI: API Manager > NVIDIA PAIR card only, as an optional extra ("Also serve
+   split models through PAIR") with "Stop serving" to give the slot back. No
+   longer offered on the Organization tab. j3d1 had it registered on
+   2026-10-11; with Ollama in use it can be stopped there.
 
    Organization tab > Connection (PAIR / PAIR + Tailscale / Tailscale only)
    keeps cudawebDC traffic between same-network machines on the local network

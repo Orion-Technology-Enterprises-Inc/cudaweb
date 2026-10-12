@@ -84,8 +84,8 @@ export default function PairPanel() {
             NVIDIA PAIR
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Personal AI Router pairs RTX PCs and DGX Sparks on one network and routes each request
-            to a machine that has the model. cudaweb can use it, and can be one of its engines.
+            Personal AI Router pairs RTX PCs, DGX Sparks and Apple M4+ Macs on one network and routes each
+            request to a machine that has the model. cudaweb uses it through Ollama, and follows its cluster.
           </Typography>
         </Box>
         <Button size="small" startIcon={<RefreshIcon />} onClick={load}>
@@ -100,22 +100,28 @@ export default function PairPanel() {
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Flag ok={status.installed} yes="PAIR installed" no="PAIR not installed" />
             <Flag ok={status.running} yes="PAIR running" no="PAIR not answering" />
-            <Flag ok={engine.answering} yes="cudaweb engine up" no="cudaweb engine down" />
-            <Flag ok={engine.registered} yes="registered with PAIR" no="not registered" />
+            <Flag ok={status.ready} yes="PAIR Ollama ready" no="PAIR Ollama not answering" />
+            {status.cluster && (
+              <Chip
+                size="small"
+                variant="outlined"
+                label={`cluster "${status.cluster.name}": ${status.cluster.members.length} machines`}
+              />
+            )}
           </Stack>
 
           <Typography variant="body2">
-            <b>Use PAIR:</b> the <i>NVIDIA PAIR (router)</i> provider sends to{' '}
-            <code>{status.openai?.url}</code>
-            {status.openai?.answering ? ` (${status.openai.models.length} models)` : ' (not answering)'}. The Ollama
-            provider on <code>{status.ollama?.url}</code> is routed by PAIR too when PAIR is running.
+            <b>Use PAIR (through Ollama):</b> the Ollama provider on <code>{status.ollama?.url}</code> is
+            PAIR&apos;s router: each request goes to whichever paired machine has the model
+            {status.ollama?.answering ? ` (${status.ollama.models.length} model(s) across the cluster)` : ' (not answering)'}.
+            Models cudaweb trains are published to this machine&apos;s Ollama, which shares them with the
+            cluster. LM Studio is not needed.
           </Typography>
 
-          <Typography variant="body2">
-            <b>Be an engine:</b> PAIR reaches cudaweb at <code>{engine.url}</code>
-            {engine.answering ? `, offering ${engine.models.length} model(s)` : ''}. Whatever cudaweb has
-            loaded - on this machine or split across machines over Tailscale - becomes available to every
-            PAIR-paired device.
+          <Typography variant="body2" color="text.secondary">
+            <b>Optional - cudaweb as a PAIR engine:</b> only for offering a model split across machines to
+            PAIR devices. It occupies PAIR&apos;s LM Studio slot at <code>{engine.url}</code>
+            {engine.answering ? ` (${engine.models.length} model(s))` : ''}. Not needed for anything above.
           </Typography>
 
           {!status.installed && (
@@ -127,8 +133,8 @@ export default function PairPanel() {
 
           {status.installed && !engine.registered && !confirming && (
             <Box>
-              <Button variant="contained" disabled={busy || !status.executable} onClick={() => setConfirming(true)}>
-                Serve cudaweb through PAIR
+              <Button variant="outlined" disabled={busy || !status.executable} onClick={() => setConfirming(true)}>
+                Also serve split models through PAIR (optional)
               </Button>
               {!status.executable && (
                 <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
@@ -160,6 +166,10 @@ export default function PairPanel() {
 
           {engine.registered && (
             <Box>
+              <Typography variant="body2" sx={{ mb: 1 }}>
+                cudaweb is registered in PAIR&apos;s LM Studio slot on this machine. With Ollama in use this is
+                not needed; stop it to give the slot back.
+              </Typography>
               <Button color="warning" variant="outlined" disabled={busy} onClick={() => act('unregister')}>
                 Stop serving through PAIR
               </Button>

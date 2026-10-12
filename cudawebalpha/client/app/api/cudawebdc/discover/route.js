@@ -5,6 +5,7 @@ import { rememberCoordinatorUrl } from '@/lib/messaging/peers';
 import { logDiagnostic } from '@/lib/diagnostics';
 import { candidateEndpoints, reachabilityAdvice } from '@/lib/network/overlay';
 import { DEFAULT_NETWORK_MODE } from '@/lib/network/modes';
+import { clusterPlan, joinViaPair } from '@/lib/pair/membership';
 
 /**
  * Find this organization's node network, and join it without being asked.
@@ -126,12 +127,44 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   }
 
+  // --- NVIDIA PAIR first --------------------------------------------------
+  //
+  // When this machine is in a PAIR cluster, PAIR decides: one cudaweb machine
+  // hosts (lib/pair/cluster.js electHost) and every other cudaweb machine in
+  // the cluster joins it by proving PAIR membership - whatever the control
+  // plane says about roles. Without this, a person signed in as owner on two
+  // machines got two hosts, each a cluster of one, and the control plane's
+  // coordinator directory that was meant to settle it does not exist.
+  const { joinedTo } = await request.json().catch(() => ({}));
+  const plan = await clusterPlan().catch(() => ({ cluster: null }));
+  const pairInfo = plan.cluster
+    ? { cluster: plan.cluster.name, host: plan.host?.name || null, selfIsHost: plan.selfIsHost }
+    : null;
+
+  if (plan.cluster && plan.host && !plan.selfIsHost) {
+    const host = plan.host;
+    const hostCoordinator = `http://${host.ip}:31330`;
+    // Already enrolled with this host: keep pointing at it, nothing to redo.
+    if (joinedTo && String(joinedTo).replace(/\/+$/, '') === hostCoordinator) {
+      rememberCoordinatorUrl(hostCoordinator);
+      return NextResponse.json({ role: 'member', via: 'pair', pair: pairInfo, address: hostCoordinator, alreadyJoined: true });
+    }
+    try {
+      const credentials = await joinViaPair(plan);
+      return NextResponse.json({ role: 'member', via: 'pair', pair: pairInfo, address: credentials.coordinatorUrl, credentials });
+    } catch (err) {
+      logDiagnostic('cudawebdc.discover', 'could not join through NVIDIA PAIR', { host: host.name, error: err.message });
+      return NextResponse.json({ role: 'member', via: 'pair', pair: pairInfo, joined: false, error: err.message });
+    }
+  }
+
   const [coordinatorHere, role] = await Promise.all([
     coordinatorRunningHere(),
     orgRoleOf(token)
   ]);
   const administers = role === 'owner' || role === 'admin';
-  const isHost = coordinatorHere && administers;
+  // PAIR electing this machine makes it the host as surely as an admin role.
+  const isHost = coordinatorHere && (administers || plan.selfIsHost);
 
   // --- admin machine: publish where we are -------------------------------
   if (isHost && adminToken()) {
@@ -208,7 +241,13 @@ export async function POST(request) {
             published: false,
             joinCode,
             networkMode: mode,
-            error: message,
+            // With PAIR, the directory does not matter: cudaweb machines in the
+            // PAIR cluster find this one through PAIR and join by PAIR identity.
+            pair: pairInfo,
+            error: plan.selfIsHost
+              ? `cudaweb machines in NVIDIA PAIR cluster "${plan.cluster.name}" join this one automatically. ` +
+                'Machines outside it need an enrollment code from the Organization tab.'
+              : message,
             // The manual path still works, and the code is right here.
             remedy: missing ? 'enroll-by-code' : 'control-plane-refused'
           },
@@ -245,6 +284,7 @@ export async function POST(request) {
       published: true,
       joinCode,
       networkMode: mode,
+      pair: pairInfo,
       reachableBeyondLan,
       advice: modeAdvice
     });

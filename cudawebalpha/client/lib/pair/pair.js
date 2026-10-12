@@ -12,7 +12,14 @@
  * machine's PAIR port - it uses the PAIR on its own machine, and PAIR carries
  * the request to whichever paired node has the model.
  *
- * cudaweb joins PAIR as an ENGINE. PAIR ships engine definitions as JSON
+ * cudaweb works with PAIR through OLLAMA. Requests go to PAIR's Ollama facade
+ * on this machine, which routes them to whichever paired machine has the
+ * model; models cudaweb trains are published to this machine's Ollama engine
+ * (localOllamaEngineUrl), which makes them available to the whole cluster.
+ * PAIR's cluster also decides cudaweb's node network - see ./cluster.js.
+ *
+ * OPTIONAL, NOT NEEDED WITH OLLAMA: cudaweb can also join PAIR as an ENGINE,
+ * for serving a model split across machines. PAIR ships engine definitions as JSON
  * manifests and overlays per-user manifests from <PAIR data>/engines/ onto
  * them. Today PAIR only routes to its two built-in engine types, so the
  * manifest this writes places cudaweb in the LM Studio slot: PAIR starts,
@@ -145,10 +152,39 @@ async function pairStatus() {
     registered = false;
   }
 
+  // Which engines PAIR has switched on here, and the cluster it is in.
+  // Required lazily: cluster.js requires this file.
+  let engines = null;
+  let cluster = null;
+  try {
+    const state = JSON.parse(fs.readFileSync(path.join(dataDir, 'engine-bin', 'engine-state.json'), 'utf8'));
+    engines = state && typeof state.engines === 'object' ? state.engines : null;
+  } catch (_) {
+    engines = null;
+  }
+  try {
+    const read = require('./cluster').readCluster();
+    if (read) {
+      cluster = {
+        id: read.clusterId,
+        name: read.name,
+        members: read.members.map((m) => ({ name: m.name, ip: m.ip, isSelf: m.isSelf }))
+      };
+    }
+  } catch (_) {
+    cluster = null;
+  }
+
   return {
     installed,
     dataDir,
     running: ollamaTags.ok || openaiModels.ok,
+    // cudaweb works with PAIR through Ollama: PAIR's Ollama facade (11434)
+    // routes to every paired machine's Ollama. LM Studio is not needed; the
+    // LM Studio slot is only for the optional cudaweb engine below.
+    ready: ollamaTags.ok,
+    engines,
+    cluster,
     ollama: {
       url: `http://127.0.0.1:${ollamaPort}`,
       answering: ollamaTags.ok,
