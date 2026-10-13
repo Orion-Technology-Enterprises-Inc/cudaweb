@@ -4,6 +4,9 @@ CUDAWEB ENGINEERING OVERVIEW
 Status: Phase 0 of "alphaweb integration plan.txt" - the cudaweb side and this
 contract. Verified on Windows against a stand-in Mac (tests/fake_mac_node.py);
 no real Mac has run it yet. Protocol version 2.
+Revised 2026-10-13: a Mac in the organization's NVIDIA PAIR cluster gets its
+enrollment code by PAIR identity (JOINING THROUGH NVIDIA PAIR, below) instead of
+being handed one. See 08 for the cudaweb side.
 
 This is the contract an Apple machine running alphaweb must meet to be a node
 in a cudaweb organization. alphaweb is built against this document, not
@@ -40,6 +43,74 @@ NVIDIA PAIR sets. Enforced:
     protocol 2;
   - by alphaweb itself before it tries (read `sysctl -n machdep.cpu.brand_string`).
 Reference: cudawebdc/engine_access.py apple_chip_refusal().
+
+
+JOINING THROUGH NVIDIA PAIR (preferred: the Mac is in the PAIR cluster)
+-----------------------------------------------------------------------
+cudaweb's control-plane coordinator directory does not exist, so codes are
+the only other way in. When the Mac is a member of the same NVIDIA PAIR
+cluster as the cudaweb machines (it is today: ErnestsMBP1263.lan), alphaweb
+obtains a single-use code by proving PAIR membership, then enrolls with it as
+below. Reference implementation: client/lib/pair/cluster.js and
+client/lib/pair/membership.js (joinViaPair) in the cudaweb source.
+
+  PAIR's files on macOS (read only, never write):
+    ~/Library/Application Support/Nvidia Corporation/Personal AI Router/
+      settings.json              cluster_id, cluster_friendly_name
+      cluster/identity.json      node_uuid (this Mac)
+      cluster/members.json       members: nodeUuid, name, ipAddress, clusterId,
+                                 state ("member" counts)
+      cluster/tombstones.json    removed members
+      cluster/trusted/<uuid>.json  each other member's pinned certPem +
+                                 certFingerprint ("sha256:<hex of DER>")
+      cluster/node.key           this Mac's Ed25519 private key (PKCS8 PEM).
+                                 Read ONLY to sign the messages below; never
+                                 log it, copy it or send it anywhere.
+
+  1. Find the host. For each other member, GET http://<ip>:1717/api/pair/identity.
+     A cudaweb answers {"app":"cudaweb","pairJoin":1,"pairUuid":...}. The host
+     is the member whose name equals cluster_friendly_name if it runs cudaweb,
+     else the lowest pairUuid among members running cudaweb (never this Mac:
+     alphaweb does not host). Today: sagax, 192.168.12.222.
+
+  2. Every signed message is these lines joined with "
+" and signed with
+     Ed25519 (no prehash), signature base64:
+        cudaweb-pair-join/v1
+        <purpose>  <clusterId>  <from uuid>  <to uuid>  <nonce>  <extra or "">
+     (one per line, in that order).
+
+  3. POST http://<host>:1717/api/pair/join  (JSON)
+     hello  {step:"hello", clusterId, from:<mac uuid>, nonce:<random>}
+       <- {host:<uuid>, hostName, challenge, signature}
+       CHECK: host == the elected host's uuid, and signature verifies against
+       trusted/<host uuid>.json for purpose "host", from host, to mac,
+       nonce = your nonce, extra = challenge. Stop if not.
+     prove  {step:"prove", clusterId, from, challenge,
+             signature: sign(purpose "join", from mac, to host, nonce challenge)}
+       <- {code, addresses:[{address,kind}], bindChallenge, signature}
+       CHECK: signature verifies for purpose "grant", from host, to mac,
+       nonce = challenge, extra = code.
+     enroll with `code` at the first reachable `addresses` entry (ENROLL below).
+     bind   {step:"bind", clusterId, from, challenge:bindChallenge, nodeId,
+             signature: sign(purpose "bind", from mac, to host,
+                             nonce bindChallenge, extra nodeId)}
+       <- {ok:true}   (lets the host revoke this Mac if PAIR removes it)
+     Errors are {error:"<why>"} with 403/409; show them as they are.
+     Challenges are single use and last 60 s; the code lasts 120 s. The host
+     also checks the request comes from the IP PAIR records for this Mac.
+
+  4. Serve GET /api/pair/identity on alphaweb's 1717 too, answering
+     {"app":"alphaweb","pairJoin":1,"pairUuid":<mac uuid>,"clusterId":...}.
+     cudaweb builds up to 2026-10-13 list any non-cudaweb answer as "PAIR only";
+     teaching cudaweb to show "alphaweb" is a small follow-up on its side.
+
+  5. While the Mac stays in PAIR, keep the credentials; if PAIR removes it, the
+     host revokes the node within 30 s and the next heartbeat returns 401 -
+     delete the credentials then. Re-join through PAIR if it is re-admitted.
+
+  Tests to port: client/lib/pair/cluster.test.js (node --test) covers the
+  signing rules, forged signatures, other clusters and changed pins.
 
 
 ENROLL - POST http://<coordinator>:31330/v1/enroll   (no auth; the code is it)
