@@ -229,8 +229,10 @@ client/lib/cudawebdc/engines.js, used by client/app/api/cudawebdc/v1/*:
                  the plain id); streamed through unchanged;
     next node  on connection failure or 503; 401/403 returned as they are.
     Header X-Cudawebdc-Engine-Node names the machine that answered.
-  The PAIR engine adapter (08) lists whatever this endpoint lists, so an
-  Apple node's models reach every NVIDIA PAIR device with no PAIR change.
+  The PAIR engine adapter (08) lists whatever this endpoint lists, but it
+  occupies PAIR's LM Studio slot and is optional - the owner uses PAIR through
+  Ollama only, so MLX models reach cudaweb users, not PAIR devices. Models the
+  Mac publishes to its own Ollama reach PAIR devices directly.
 
 PINNING: "<model>@<hostname>" sends the request to that machine only, and is
 404 when no online engine node by that name offers the model.
