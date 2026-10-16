@@ -29,6 +29,15 @@ const BUILT_IN_PROVIDERS = [
     id: 'pair',
     name: 'NVIDIA PAIR (router)',
     apiUrl: 'http://127.0.0.1:1234/v1/'
+  },
+  {
+    // Ollama models on PAIR machines on OTHER networks (e.g. over Tailscale),
+    // which PAIR itself cannot route to. Requests are signed with this
+    // machine's PAIR key and relayed by alphaweb/cudaweb on that machine.
+    // Loopback only; see docs/PAIR_RELAY.md.
+    id: 'pair-relay',
+    name: 'NVIDIA PAIR (other networks)',
+    apiUrl: 'http://127.0.0.1:1717/api/pair-relay/local/v1/'
   }
 ];
 

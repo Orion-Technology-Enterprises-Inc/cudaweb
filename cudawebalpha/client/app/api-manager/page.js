@@ -60,6 +60,14 @@ const PRESETS = [
   // NVIDIA PAIR's OpenAI-compatible router on this machine. Loopback only by
   // PAIR's design; it carries the request to a paired PC or DGX Spark.
   { id: 'pair', name: 'NVIDIA PAIR (router)', host: 'http://127.0.0.1', port: 1234, path: '/v1' },
+  // PAIR machines on other networks (e.g. Tailscale), through the PAIR relay.
+  {
+    id: 'pair-relay',
+    name: 'NVIDIA PAIR (other networks)',
+    host: 'http://127.0.0.1',
+    port: 1717,
+    path: '/api/pair-relay/local/v1'
+  },
   { id: 'custom', name: 'Custom (OpenAI-compatible)', host: 'http://127.0.0.1', port: 8000, path: '/v1' }
 ];
 

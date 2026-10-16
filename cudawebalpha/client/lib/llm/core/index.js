@@ -97,7 +97,9 @@ class LLMClient {
       // own - but naming it here means a typo in a provider id falls back to
       // OpenAI rather than silently becoming the cluster.
       cudawebdc: OpenAIClient,
-      pair: OpenAIClient
+      pair: OpenAIClient,
+      // The PAIR relay's loopback endpoint speaks OpenAI too (docs/PAIR_RELAY.md).
+      'pair-relay': OpenAIClient
     };
     const ClientClass = clientMap[provider.toLowerCase()] || OpenAIClient;
     return new ClientClass(config);

@@ -142,3 +142,20 @@ LIMITS
   - If PAIR stops an engine it adopted, it may terminate cudaweb itself.
   - A PAIR port change made in PAIR's UI is overridden by the zz- file.
   - Asking NVIDIA for a first-class "cudaweb" engine type removes all three.
+
+
+PAIR RELAY: OTHER NETWORKS (added 2026-10-16)
+----------------------------------------------
+PAIR routes only to paired machines it finds over mDNS, which does not cross
+Tailscale. The PAIR relay (cudawebalpha/client/docs/PAIR_RELAY.md) carries
+Ollama requests between PAIR machines on different networks through cudaweb
+and alphaweb, with stock PAIR on both ends:
+  - pair the machines in PAIR by typed address (e.g. the 100.x Tailscale IP);
+  - each app serves /api/pair-relay/v1/{identity,models,chat/completions} on
+    1717; requests are signed with the caller's PAIR key and checked against
+    the certificate PAIR pinned for it (lib/pair/relay-core.js, shared with
+    alphaweb, same file);
+  - a relay forwards only to its own PAIR router (127.0.0.1:11434);
+  - cudaweb users choose the "NVIDIA PAIR (other networks)" provider,
+    http://127.0.0.1:1717/api/pair-relay/local/v1 ("model@machine" pins one).
+Tests: node --test lib/pair/relay-core.test.js lib/pair/relay.test.js

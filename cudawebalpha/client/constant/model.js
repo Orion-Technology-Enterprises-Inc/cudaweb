@@ -38,6 +38,14 @@ export const MODEL_PROVIDERS = [
     defaultModels: []
   },
   {
+    id: 'pair-relay',
+    name: 'NVIDIA PAIR (other networks)',
+    // Ollama models on PAIR machines on other networks, through the PAIR
+    // relay (docs/PAIR_RELAY.md). "model@machine" pins one machine.
+    defaultEndpoint: 'http://127.0.0.1:1717/api/pair-relay/local/v1/',
+    defaultModels: []
+  },
+  {
     id: 'openai',
     name: 'OpenAI',
     defaultEndpoint: 'https://api.openai.com/v1/',
