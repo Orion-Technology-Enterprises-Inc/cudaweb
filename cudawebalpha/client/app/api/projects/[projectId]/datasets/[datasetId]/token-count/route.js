@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
     const { projectId, datasetId } = params;
 
     if (!datasetId) {
-      return NextResponse.json({ error: '数据集ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Dataset ID is required' }, { status: 400 });
     }
 
     const datasets = await getDatasetsById(datasetId);
@@ -36,7 +36,7 @@ export async function GET(request, { params }) {
       }
     } catch (error) {
       console.error('计算Token数量失败:', String(error));
-      return NextResponse.json({ error: '计算Token数量失败' }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to count tokens' }, { status: 500 });
     }
 
     return NextResponse.json(tokenCounts);
@@ -44,7 +44,7 @@ export async function GET(request, { params }) {
     console.error('获取Token计数失败:', String(error));
     return NextResponse.json(
       {
-        error: error.message || '获取Token计数失败'
+        error: error.message || 'Failed to count tokens'
       },
       { status: 500 }
     );

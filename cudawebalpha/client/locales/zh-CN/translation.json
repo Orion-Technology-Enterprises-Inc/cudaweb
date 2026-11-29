@@ -234,7 +234,9 @@
     "noTagSelected": "请选择标签",
     "deleteConfirm": "确认要删除这个问题吗？",
     "generateMultiTurn": "生成多轮对话",
-    "multiTurnGenerated": "多轮对话数据集生成成功！"
+    "multiTurnGenerated": "多轮对话数据集生成成功！",
+    "emptyTitle": "暂无问题",
+    "emptyDescription": "在文献处理页面从文本块生成问题，或手动添加。"
   },
   "common": {
     "dataSource": "数据源",
@@ -728,7 +730,10 @@
     "notRated": "未评分",
     "minScore": "最低评分",
     "maxScore": "最高评分",
-    "unconfirmed": "未确认"
+    "unconfirmed": "未确认",
+    "emptyTitle": "暂无数据集",
+    "emptyDescription": "为问题生成答案以构建数据集，或导入数据集。",
+    "emptyConversationsDescription": "在问题管理页面生成多轮对话。"
   },
   "rating": {
     "veryPoor": "很差",
@@ -1055,7 +1060,8 @@
     "fetchFailed": "获取任务列表失败",
     "createSuccess": "任务创建成功",
     "createFailed": "任务创建失败",
-    "multiTurnCreateSuccess": "多轮对话数据集任务创建成功"
+    "multiTurnCreateSuccess": "多轮对话数据集任务创建成功",
+    "emptyDescription": "问题生成、数据集生成等后台任务会显示在这里。"
   },
   "gaPairs": {
     "title": "文体-受众对管理",

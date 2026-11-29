@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
     const template = await templateDb.getTemplateById(templateId);
 
     if (!template) {
-      return NextResponse.json({ error: '模板不存在' }, { status: 404 });
+      return NextResponse.json({ error: 'Template not found' }, { status: 404 });
     }
 
     // 获取使用统计
@@ -39,12 +39,12 @@ export async function PUT(request, { params }) {
 
     // 验证数据源类型
     if (sourceType && !['image', 'text'].includes(sourceType)) {
-      return NextResponse.json({ error: '无效的数据源类型' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid data source type' }, { status: 400 });
     }
 
     // 验证答案类型
     if (answerType && !['text', 'label', 'custom_format'].includes(answerType)) {
-      return NextResponse.json({ error: '无效的答案类型' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid answer type' }, { status: 400 });
     }
 
     const updateData = {};
@@ -70,7 +70,7 @@ export async function PUT(request, { params }) {
           success: false,
           successCount: 0,
           failCount: 0,
-          message: '自动生成问题时发生错误'
+          message: 'An error occurred while generating questions automatically'
         };
       }
     }
@@ -94,14 +94,14 @@ export async function DELETE(request, { params }) {
     // 检查是否有关联的问题
     const usageCount = await templateDb.getTemplateUsageCount(templateId);
     if (usageCount > 0) {
-      return NextResponse.json({ error: `此模板已被 ${usageCount} 个问题使用，无法删除` }, { status: 400 });
+      return NextResponse.json({ error: `This template is used by ${usageCount} questions and can't be deleted` }, { status: 400 });
     }
 
     await templateDb.deleteTemplate(templateId);
 
     return NextResponse.json({
       success: true,
-      message: '模板删除成功'
+      message: 'Template deleted'
     });
   } catch (error) {
     console.error('Failed to delete template:', error);

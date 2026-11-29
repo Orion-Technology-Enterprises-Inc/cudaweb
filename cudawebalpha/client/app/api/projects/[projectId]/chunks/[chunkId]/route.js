@@ -49,11 +49,11 @@ export async function PATCH(request, { params }) {
 
     // 验证参数
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
     if (!chunkId) {
-      return NextResponse.json({ error: '文本块ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Text chunk ID is required' }, { status: 400 });
     }
 
     // 解析请求体获取新内容
@@ -61,13 +61,13 @@ export async function PATCH(request, { params }) {
     const { content } = requestData;
 
     if (!content) {
-      return NextResponse.json({ error: '内容不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Content is required' }, { status: 400 });
     }
 
     let res = await updateChunkById(chunkId, { content });
     return NextResponse.json(res);
   } catch (error) {
     console.error('编辑文本块失败:', String(error));
-    return NextResponse.json({ error: error.message || '编辑文本块失败' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to edit chunk' }, { status: 500 });
   }
 }

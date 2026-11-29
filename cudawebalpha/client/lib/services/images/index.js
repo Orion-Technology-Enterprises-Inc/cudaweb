@@ -77,17 +77,17 @@ export async function generateQuestionsForImage(projectId, imageId, options) {
     const { model, language = 'zh', count = 3 } = options;
 
     if (!model) {
-      throw new Error('模型配置不能为空');
+      throw new Error('Model configuration is required');
     }
 
     // 获取图片信息
     const image = await getImageById(imageId);
     if (!image) {
-      throw new Error('图片不存在');
+      throw new Error('Image not found');
     }
 
     if (image.projectId !== projectId) {
-      throw new Error('图片不属于指定项目');
+      throw new Error('The image does not belong to this project');
     }
 
     // 读取图片文件
@@ -140,7 +140,7 @@ export async function generateQuestionsForImage(projectId, imageId, options) {
       .filter(Boolean);
 
     if (questions.length === 0) {
-      throw new Error('生成问题失败或问题列表为空');
+      throw new Error('Question generation failed or returned no questions');
     }
 
     // 获取或创建图片专用的虚拟 chunk
@@ -186,17 +186,17 @@ export async function generateDatasetForImage(projectId, imageId, question, opti
     const { model, language = 'zh', previewOnly = false } = options;
 
     if (!model) {
-      throw new Error('模型配置不能为空');
+      throw new Error('Model configuration is required');
     }
 
     // 获取图片信息
     const image = await getImageById(imageId);
     if (!image) {
-      throw new Error('图片不存在');
+      throw new Error('Image not found');
     }
 
     if (image.projectId !== projectId) {
-      throw new Error('图片不属于指定项目');
+      throw new Error('The image does not belong to this project');
     }
 
     // 读取图片文件
@@ -270,7 +270,7 @@ export async function generateDatasetForImage(projectId, imageId, question, opti
 export async function importImagesFromDirectories(projectId, directories) {
   try {
     if (!directories || !Array.isArray(directories) || directories.length === 0) {
-      throw new Error('请选择至少一个目录');
+      throw new Error('Select at least one folder');
     }
 
     // 项目图片目录
@@ -351,17 +351,17 @@ export async function getImageDetailWithQuestions(projectId, imageId) {
     const { db } = await import('@/lib/db/index');
 
     if (!imageId) {
-      throw new Error('缺少图片ID');
+      throw new Error('Image ID is required');
     }
 
     // 获取图片基本信息
     const image = await getImageById(imageId);
     if (!image) {
-      throw new Error('图片不存在');
+      throw new Error('Image not found');
     }
 
     if (image.projectId !== projectId) {
-      throw new Error('图片不属于指定项目');
+      throw new Error('The image does not belong to this project');
     }
 
     // 读取图片文件并转换为base64

@@ -21,8 +21,6 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
-import AccountCircleIcon from '@mui/icons-material/AccountCircle';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import DashboardIcon from '@mui/icons-material/Dashboard';
@@ -35,7 +33,6 @@ import ForumIcon from "@mui/icons-material/Forum";
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import FolderIcon from '@mui/icons-material/Folder';
-import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
 import Link from 'next/link';
 import Logo from '../Navbar/Logo';
 import MemoryIcon from '@mui/icons-material/Memory';
@@ -47,123 +44,110 @@ import { useAuth } from '@/hooks/useAuth';
 
 const SIDEBAR_STORAGE_KEY = 'sidebar-expanded';
 
-// Navigation items configuration
-const NAV_ITEMS = {
-  main: [
-    {
-      icon: DashboardIcon,
-      label: "Dashboard",
-      getPath: (projectId) =>
-        projectId ? `/projects/${projectId}/dashboard` : "/dashboard",
-      isActive: (pathname, searchParams) => pathname.includes("/dashboard"),
-      comingSoon: false,
-    },
-    {
-      icon: AccountCircleIcon,
-      label: "Profile",
-      getPath: () => "/profile",
-      isActive: (pathname) => pathname.startsWith("/profile"),
-      comingSoon: false,
-    },
-  ],
-  // Still to come: Agents, IntellEval, Orion Instruct.
-  tools: [
-    {
-      icon: WorkIcon,
-      label: "Projects",
-      getPath: () => "/projects-list",
-      isActive: (pathname, searchParams) =>
-        pathname === "/projects-list" || pathname.startsWith("/projects-list"),
-      comingSoon: false,
-    },
-    {
-      icon: FolderIcon,
-      label: "File Management",
-      getPath: (projectId) =>
-        projectId
-          ? `/projects/${projectId}/file-management`
-          : "/file-management",
-      isActive: (pathname, searchParams) =>
-        pathname.includes("/file-management"),
-      comingSoon: false,
-    },
-    {
-      icon: SchoolIcon,
-      label: "Training",
-      getPath: () => "/train",
-      isActive: (pathname, searchParams) =>
-        pathname === "/train" ||
-        (pathname.startsWith("/train") &&
-          !pathname.startsWith("/trained-models")),
-      comingSoon: false,
-    },
-    {
-      icon: MemoryIcon,
-      label: "Trained Models",
-      getPath: () => "/trained-models",
-      isActive: (pathname, searchParams) =>
-        pathname === "/trained-models" ||
-        pathname.startsWith("/trained-models"),
-      comingSoon: false,
-    },
-    {
-      icon: PsychologyIcon,
-      label: "Hugging Face",
-      getPath: () => "/huggingface",
-      isActive: (pathname, searchParams) =>
-        pathname === "/huggingface" || pathname.startsWith("/huggingface"),
-      comingSoon: false,
-    },
-    {
-      icon: HubIcon,
-      label: "cudawebDC",
-      getPath: () => "/cudawebdc",
-      isActive: (pathname) => pathname.startsWith("/cudawebdc"),
-      comingSoon: false,
-    },
-    {
-      // NVIDIA Jetson / Orin edge devices paired with this machine.
-      icon: PrecisionManufacturingIcon,
-      label: "Robotics",
-      getPath: () => "/robotics",
-      isActive: (pathname) => pathname.startsWith("/robotics"),
-      comingSoon: false,
-    },
-    {
-      // Omniverse apps on this machine and across the cluster: stream them to
-      // another device (over Tailscale when it is elsewhere).
-      icon: ViewInArIcon,
-      label: "Omniverse",
-      getPath: () => "/omniverse",
-      isActive: (pathname) => pathname.startsWith("/omniverse"),
-      comingSoon: false,
-    },
-    {
-      icon: GroupsIcon,
-      label: "Organization",
-      getPath: () => "/organization",
-      isActive: (pathname) => pathname.startsWith("/organization"),
-      comingSoon: false,
-      // Org admins only: this is where child nodes are approved and shards
-      // assigned. Members have no business seeing it.
-      requiresOrgAdmin: true,
-    },
-    {
-      icon: ForumIcon,
-      label: "Messages",
-      getPath: () => "/messages",
-      isActive: (pathname) => pathname.startsWith("/messages"),
-      comingSoon: false,
-    },
-    {
-      icon: VpnKeyIcon,
-      label: "API Manager",
-      getPath: () => "/api-manager",
-      isActive: (pathname) => pathname.startsWith("/api-manager"),
-      comingSoon: false,
-    },
-  ],
-};
+// Navigation, grouped by what the user is doing. Account actions (profile,
+// theme, sign out) live in the top bar's account menu, not here.
+const NAV_GROUPS = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    items: [
+      {
+        icon: DashboardIcon,
+        label: 'Dashboard',
+        getPath: projectId => (projectId ? `/projects/${projectId}/dashboard` : '/dashboard'),
+        isActive: pathname => pathname.includes('/dashboard')
+      }
+    ]
+  },
+  {
+    id: 'build',
+    label: 'Build',
+    items: [
+      {
+        icon: WorkIcon,
+        label: 'Projects',
+        getPath: () => '/projects-list',
+        isActive: pathname => pathname.startsWith('/projects-list')
+      },
+      {
+        icon: FolderIcon,
+        label: 'File Management',
+        getPath: projectId => (projectId ? `/projects/${projectId}/file-management` : '/file-management'),
+        isActive: pathname => pathname.includes('/file-management')
+      },
+      {
+        icon: SchoolIcon,
+        label: 'Training',
+        getPath: () => '/train',
+        isActive: pathname => pathname === '/train' || pathname.startsWith('/train/')
+      },
+      {
+        icon: MemoryIcon,
+        label: 'Trained Models',
+        getPath: () => '/trained-models',
+        isActive: pathname => pathname.startsWith('/trained-models')
+      },
+      {
+        icon: PsychologyIcon,
+        label: 'Model Library',
+        getPath: () => '/huggingface',
+        isActive: pathname => pathname.startsWith('/huggingface')
+      }
+    ]
+  },
+  {
+    id: 'compute',
+    label: 'Compute',
+    items: [
+      {
+        icon: HubIcon,
+        label: 'cudawebDC',
+        getPath: () => '/cudawebdc',
+        isActive: pathname => pathname.startsWith('/cudawebdc')
+      },
+      {
+        // NVIDIA Jetson / Orin edge devices paired with this machine.
+        icon: PrecisionManufacturingIcon,
+        label: 'Robotics',
+        getPath: () => '/robotics',
+        isActive: pathname => pathname.startsWith('/robotics')
+      },
+      {
+        // Omniverse apps on this machine and across the cluster.
+        icon: ViewInArIcon,
+        label: 'Omniverse',
+        getPath: () => '/omniverse',
+        isActive: pathname => pathname.startsWith('/omniverse')
+      }
+    ]
+  },
+  {
+    id: 'workspace',
+    label: 'Workspace',
+    items: [
+      {
+        icon: GroupsIcon,
+        label: 'Organization',
+        getPath: () => '/organization',
+        isActive: pathname => pathname.startsWith('/organization'),
+        // Org admins only: child nodes are approved and shards assigned here.
+        requiresOrgAdmin: true
+      },
+      {
+        icon: ForumIcon,
+        label: 'Messages',
+        getPath: () => '/messages',
+        isActive: pathname => pathname.startsWith('/messages')
+      },
+      {
+        icon: VpnKeyIcon,
+        label: 'API Manager',
+        getPath: () => '/api-manager',
+        isActive: pathname => pathname.startsWith('/api-manager')
+      }
+    ]
+  }
+];
 
 /**
  * Sidebar 组件
@@ -174,9 +158,11 @@ export default function Sidebar({ currentProject }) {
 
   // Hide admin-only entries from members rather than showing a tab that
   // errors on open.
-  const visibleTools = NAV_ITEMS.tools.filter(
-    (item) => !item.requiresOrgAdmin || isOrgAdmin
-  );
+  const visibleGroups = NAV_GROUPS.map(group => ({
+    ...group,
+    items: group.items.filter(item => !item.requiresOrgAdmin || isOrgAdmin)
+  })).filter(group => group.items.length > 0);
+  const allItems = visibleGroups.flatMap(group => group.items);
 
   const { t } = useTranslation();
   const pathname = usePathname();
@@ -191,14 +177,8 @@ export default function Sidebar({ currentProject }) {
   const [expandedItems, setExpandedItems] = useState({});
 
   // Key of the entry matching the current route, used to scroll it into view.
-  const activeMainIndex = NAV_ITEMS.main.findIndex(item => item.isActive(pathname, searchParams));
-  const activeToolIndex = visibleTools.findIndex(item => item.isActive(pathname, searchParams));
-  const activeItemKey =
-    activeMainIndex >= 0
-      ? `main-${activeMainIndex}`
-      : activeToolIndex >= 0
-        ? `tools-${activeToolIndex}`
-        : null;
+  const activeIndex = allItems.findIndex(item => item.isActive(pathname, searchParams));
+  const activeItemKey = activeIndex >= 0 ? `item-${activeIndex}` : null;
 
   // 从 localStorage 恢复侧边栏状态
   useEffect(() => {
@@ -227,7 +207,7 @@ export default function Sidebar({ currentProject }) {
       });
     };
 
-    autoExpandItems([...NAV_ITEMS.main, ...visibleTools]);
+    autoExpandItems(allItems);
   }, [pathname, searchParams]);
 
   // Bring the current page's entry into view.
@@ -280,7 +260,6 @@ export default function Sidebar({ currentProject }) {
     const handleKeyDown = e => {
       if (!expanded) return;
 
-      const allItems = [...NAV_ITEMS.main, ...visibleTools];
       const currentIndex =
         focusedIndex !== null ? focusedIndex : allItems.findIndex(item => item.isActive(pathname, searchParams));
 
@@ -569,55 +548,37 @@ export default function Sidebar({ currentProject }) {
 
         {/* 导航列表 */}
         <List ref={navListRef} sx={styles.navListStyles(expanded)}>
-          {/* Main Section */}
-          {NAV_ITEMS.main.length > 0 && (
-            <>
-              {expanded && (
-                <Typography component="div" sx={styles.getGroupTitleStyles(theme, expanded)}>
-                  {t('sidebar.main', 'Main')}
-                </Typography>
-              )}
-              {NAV_ITEMS.main.map((item, index) => (
-                <NavItem
-                  key={item.label}
-                  icon={item.icon}
-                  label={item.label}
-                  path={item.getPath ? item.getPath(currentProject) : null}
-                  active={item.isActive(pathname, searchParams)}
-                  comingSoon={item.comingSoon}
-                  inProgress={item.inProgress}
-                  itemIndex={index}
-                  itemKey={`main-${index}`}
-                  children={item.children}
-                />
-              ))}
-            </>
-          )}
-
-          {/* Tools Section */}
-          {visibleTools.length > 0 && (
-            <>
-              {expanded && (
-                <Typography component="div" sx={styles.getGroupTitleStyles(theme, expanded)}>
-                  {t('sidebar.tools', 'Tools')}
-                </Typography>
-              )}
-              {visibleTools.map((item, index) => (
-                <NavItem
-                  key={item.label}
-                  icon={item.icon}
-                  label={item.label}
-                  path={item.getPath ? item.getPath(currentProject) : null}
-                  active={item.isActive(pathname, searchParams)}
-                  comingSoon={item.comingSoon}
-                  inProgress={item.inProgress}
-                  itemIndex={NAV_ITEMS.main.length + index}
-                  itemKey={`tools-${index}`}
-                  children={item.children}
-                />
-              ))}
-            </>
-          )}
+          {(() => {
+            let runningIndex = 0;
+            return visibleGroups.map(group => (
+              <React.Fragment key={group.id}>
+                {expanded ? (
+                  <Typography component="div" sx={styles.getGroupTitleStyles(theme, expanded)}>
+                    {t(`sidebar.group.${group.id}`, group.label)}
+                  </Typography>
+                ) : (
+                  <Divider sx={{ my: 1, mx: 1.5, opacity: runningIndex === 0 ? 0 : 1 }} />
+                )}
+                {group.items.map(item => {
+                  const index = runningIndex++;
+                  return (
+                    <NavItem
+                      key={item.label}
+                      icon={item.icon}
+                      label={item.label}
+                      path={item.getPath ? item.getPath(currentProject) : null}
+                      active={item.isActive(pathname, searchParams)}
+                      comingSoon={item.comingSoon}
+                      inProgress={item.inProgress}
+                      itemIndex={index}
+                      itemKey={`item-${index}`}
+                      children={item.children}
+                    />
+                  );
+                })}
+              </React.Fragment>
+            ));
+          })()}
         </List>
       </Box>
 

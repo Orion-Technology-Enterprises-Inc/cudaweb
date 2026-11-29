@@ -63,7 +63,7 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
     }
 
     if (lines.length < 2) {
-      throw new Error('CSV文件格式不正确，至少需要标题行和一行数据');
+      throw new Error('Invalid CSV: it needs a header row and at least one data row');
     }
 
     // 解析标题行
@@ -179,14 +179,14 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
         // 更健壮的CSV解析，支持多行字段和引号转义
         data = parseCSV(text);
         if (data.length === 0) {
-          throw new Error('CSV文件格式不正确或没有数据');
+          throw new Error('Invalid CSV or no data');
         }
       } else {
-        throw new Error('不支持的文件格式');
+        throw new Error('Unsupported file format');
       }
 
       if (data.length === 0) {
-        throw new Error('文件中没有找到有效数据');
+        throw new Error('No valid data found in the file');
       }
 
       // 检测并转换ShareGPT格式为Alpaca格式
@@ -213,7 +213,7 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
         }
       };
     } catch (error) {
-      throw new Error(`解析文件失败: ${error.message}`);
+      throw new Error(`Failed to parse file: ${error.message}`);
     }
   };
 

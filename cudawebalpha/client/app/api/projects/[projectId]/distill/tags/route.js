@@ -14,13 +14,13 @@ export async function POST(request, { params }) {
 
     // 验证项目ID
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
     const { parentTag, parentTagId, tagPath, count = 10, model, language = 'zh' } = await request.json();
 
     if (!parentTag) {
-      const errorMsg = language === 'en' ? 'Topic tag name cannot be empty' : '主题标签名称不能为空';
+      const errorMsg = language === 'en' ? 'Topic tag name cannot be empty' : 'Topic tag name is required';
       return NextResponse.json({ error: errorMsg }, { status: 400 });
     }
 
@@ -83,6 +83,6 @@ export async function POST(request, { params }) {
   } catch (error) {
     console.error('[标签生成] 生成标签失败:', String(error));
     console.error('[标签生成] 错误堆栈:', error.stack);
-    return NextResponse.json({ error: error.message || '生成标签失败' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to generate tags' }, { status: 500 });
   }
 }

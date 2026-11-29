@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { Container, Box, Typography } from '@mui/material';
+import { Container } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import FileManagerLayout from './components/FileManagerLayout';
 import useFileManagement from './hooks/useFileManagement';
 import * as styles from './styles/fileManagementStyles';
+import PageHeader from '@/components/common/PageHeader';
 
 export default function FileManagementPage({ params }) {
   const theme = useTheme();
@@ -27,14 +28,7 @@ export default function FileManagementPage({ params }) {
 
   return (
     <Container maxWidth={false} sx={styles.getFileManagerContainerStyles(theme)}>
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="h4" fontWeight={700} sx={{ mb: 1 }}>
-          Shared Files
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Files shared by admin to the organization
-        </Typography>
-      </Box>
+      <PageHeader description="Files shared by admin to the organization" sx={{ mb: 2 }} />
 
       <FileManagerLayout
         files={files}

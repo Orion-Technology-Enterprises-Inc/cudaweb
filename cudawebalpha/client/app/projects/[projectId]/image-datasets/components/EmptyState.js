@@ -14,10 +14,10 @@ export default function EmptyState() {
         <ImageSearchIcon sx={{ fontSize: 60, color: 'primary.main' }} />
       </Box>
       <Typography variant="h5" sx={imageDatasetStyles.emptyTitle}>
-        {t('imageDatasets.noData', { defaultValue: '暂无图片数据集' })}
+        {t('imageDatasets.noData', { defaultValue: 'No image datasets' })}
       </Typography>
       <Typography variant="body2" sx={imageDatasetStyles.emptyDescription}>
-        {t('imageDatasets.noDataTip', { defaultValue: '请先在图片管理中生成问答数据集' })}
+        {t('imageDatasets.noDataTip', { defaultValue: 'Generate Q&A datasets from the Images page first.' })}
       </Typography>
     </Box>
   );

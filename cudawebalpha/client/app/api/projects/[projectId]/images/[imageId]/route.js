@@ -18,11 +18,11 @@ export async function GET(request, { params }) {
 
     // 根据错误类型返回不同的状态码
     let statusCode = 500;
-    if (error.message === '缺少图片ID') {
+    if (error.message === 'Image ID is required') {
       statusCode = 400;
-    } else if (error.message === '图片不存在') {
+    } else if (error.message === 'Image not found') {
       statusCode = 404;
-    } else if (error.message === '图片不属于指定项目') {
+    } else if (error.message === 'The image does not belong to this project') {
       statusCode = 403;
     }
 

@@ -20,7 +20,7 @@ a {
 
 /* 渐变文本样式 */
 .gradient-text {
-  background: linear-gradient(90deg, #2a5caa 0%, #8b5cf6 100%);
+  background: var(--cudaweb-gradient-primary, currentColor);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -43,21 +43,21 @@ main {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(0, 0, 0, 0.3);
+  background-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* 暗色模式滚动条 */
 [data-theme='dark'] ::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: color-mix(in srgb, currentColor 20%, transparent);
 }
 
 [data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.3);
+  background-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* 方便的间距类 */
@@ -108,9 +108,9 @@ main {
 
 .hover-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 12px 20px color-mix(in srgb, currentColor 10%, transparent);
 }
 
 [data-theme='dark'] .hover-card:hover {
-  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 20px color-mix(in srgb, currentColor 30%, transparent);
 }

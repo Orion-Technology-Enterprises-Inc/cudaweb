@@ -82,7 +82,7 @@ export default function DatasetRatingSection({ dataset, projectId, onUpdate, cur
       });
 
       if (!response.ok) {
-        throw new Error('更新失败');
+        throw new Error('Update failed');
       }
 
       const result = await response.json();
@@ -97,7 +97,7 @@ export default function DatasetRatingSection({ dataset, projectId, onUpdate, cur
     } catch (error) {
       console.error('更新数据集元数据失败:', error);
       // 显示错误提示
-      toast.error(t('datasets.updateFailed', '更新失败'));
+      toast.error(t('datasets.updateFailed', 'Update failed'));
 
       // 出错时恢复本地状态
       if (updates.score !== undefined) {

@@ -47,6 +47,7 @@ import { saveTranscript } from '@/lib/chat/saveTranscript';
 
 import { MODEL_BY_ID } from '@/constant/finetune-models';
 import { canHoldSpans } from '@/lib/cudawebdc/engineNodes';
+import PageHeader from '@/components/common/PageHeader';
 
 const COORDINATOR =
   process.env.NEXT_PUBLIC_CUDAWEBDC_COORDINATOR_URL || 'http://127.0.0.1:31330';
@@ -663,48 +664,35 @@ export default function CudawebDCPage() {
 
   return (
     <Box sx={{ p: 3, maxWidth: 1500, mx: 'auto' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={600}>cudawebDC</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Run a model on this machine, or spread it across the approved nodes in your
-            organization.
-          </Typography>
-        </Box>
-        <Button
-          startIcon={<DescriptionIcon />}
-          onClick={() => {
-            // Saved rather than shown: the point is to produce a file that can
-            // be sent from a machine nobody can log into.
-            const link = document.createElement('a');
-            link.href = '/api/diagnostics?download=1';
-            link.download = 'cudaweb-diagnostics.txt';
-            link.click();
-          }}
-          sx={{ mr: 1 }}
-        >
-          Save diagnostics
-        </Button>
-        <Button
-          startIcon={<TuneIcon />}
-          onClick={openShardControl}
-          disabled={!modelId || shardBusy}
-          sx={{ mr: 1 }}
-        >
-          Shards
-        </Button>
-        <Button
-          startIcon={<SaveAltIcon />}
-          onClick={saveChat}
-          disabled={messages.length === 0}
-          sx={{ mr: 1 }}
-        >
-          Save chat
-        </Button>
-        <Button startIcon={<RefreshIcon />} onClick={refreshNodes} disabled={loadingNodes}>
-          Refresh
-        </Button>
-      </Stack>
+      <PageHeader
+        description="Run a model on this machine, or spread it across the approved nodes in your organization."
+        actions={
+          <>
+            <Button
+              size="small"
+              startIcon={<DescriptionIcon />}
+              onClick={() => {
+                // Saved rather than shown: the point is to produce a file that
+                // can be sent from a machine nobody can log into.
+                const link = document.createElement('a');
+                link.href = '/api/diagnostics?download=1';
+                link.download = 'cudaweb-diagnostics.txt';
+                link.click();
+              }}>
+              Save diagnostics
+            </Button>
+            <Button size="small" startIcon={<TuneIcon />} onClick={openShardControl} disabled={!modelId || shardBusy}>
+              Shards
+            </Button>
+            <Button size="small" startIcon={<SaveAltIcon />} onClick={saveChat} disabled={messages.length === 0}>
+              Save chat
+            </Button>
+            <Button variant="outlined" startIcon={<RefreshIcon />} onClick={refreshNodes} disabled={loadingNodes}>
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       {clusterError && hasLocalGpu && (
         <Alert severity="info" sx={{ mb: 2 }}>

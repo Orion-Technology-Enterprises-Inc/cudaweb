@@ -496,7 +496,7 @@ class AutoDistillService {
         // 并行处理批次任务
         await Promise.all(
           batch.map(async question => {
-            const questionContent = `${question.label} 下的问题ID:${question.id}`;
+            const questionContent = `${question.label} / question ID: ${question.id}`;
             this.addLog(onLog, `Generating answer for "${questionContent}"...`);
 
             try {
@@ -579,7 +579,7 @@ class AutoDistillService {
         !multiTurnConfig.rounds ||
         multiTurnConfig.rounds < 1
       ) {
-        throw new Error('项目未配置多轮对话参数，请先在项目设置中配置多轮对话相关参数');
+        throw new Error('Multi-turn settings are not configured for this project. Configure them in project settings first');
       }
 
       // 获取所有已回答的问题（多轮对话需要基于已有答案的问题）
@@ -622,7 +622,7 @@ class AutoDistillService {
         // 并行处理批次任务
         await Promise.all(
           batch.map(async question => {
-            const questionContent = `${question.label} 下的问题ID:${question.id}`;
+            const questionContent = `${question.label} / question ID: ${question.id}`;
             this.addLog(onLog, `Generating multi-turn conversation for "${questionContent}"...`);
 
             try {

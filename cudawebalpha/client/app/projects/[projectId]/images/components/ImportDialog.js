@@ -137,7 +137,7 @@ export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
 
   const handlePdfImport = async () => {
     if (!selectedPdf) {
-      toast.error(t('images.selectPdfFile', { defaultValue: '请选择 PDF 文件' }));
+      toast.error(t('images.selectPdfFile', { defaultValue: 'Please choose a PDF file' }));
       return;
     }
 

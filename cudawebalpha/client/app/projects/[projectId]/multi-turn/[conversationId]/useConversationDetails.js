@@ -162,7 +162,7 @@ export default function useConversationDetails(projectId, conversationId) {
       );
 
       if (!response.ok) {
-        throw new Error('获取导航数据失败');
+        throw new Error('Failed to load navigation data');
       }
 
       const data = await response.json();
@@ -170,11 +170,11 @@ export default function useConversationDetails(projectId, conversationId) {
       if (data) {
         router.push(`/projects/${projectId}/multi-turn/${data.id}`);
       } else {
-        toast.warning(`已经是${direction === 'next' ? '最后' : '第'}一条对话了`);
+        toast.warning(`This is the ${direction === 'next' ? 'last' : 'first'} conversation`);
       }
     } catch (error) {
       console.error('导航失败:', error);
-      toast.error(error.message || '导航失败');
+      toast.error(error.message || 'Navigation failed');
     }
   };
 

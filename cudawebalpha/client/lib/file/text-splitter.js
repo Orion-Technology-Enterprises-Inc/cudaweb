@@ -185,7 +185,7 @@ export async function splitProjectFile(projectId, file) {
     try {
       await fs.promises.access(filePath);
     } catch (error) {
-      throw new Error(`文件 ${fileName} 不存在`);
+      throw new Error(`File ${fileName} not found`);
     }
 
     // 读取文件内容

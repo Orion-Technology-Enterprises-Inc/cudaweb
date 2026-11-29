@@ -45,6 +45,16 @@ const BUILT_IN_PROVIDERS = [
 // dead endpoints stop appearing in model settings.
 const RETIRED_PROVIDERS = ['linkdout'];
 
+// Built-ins that shipped with Chinese display names. Renamed in place only
+// while the stored name is still exactly the old default, so a name the user
+// chose is never overwritten.
+const RENAMED_PROVIDERS = [
+  { id: 'siliconcloud', from: '硅基流动', to: 'SiliconFlow' },
+  { id: 'zhipu', from: '智谱AI', to: 'Zhipu AI' },
+  { id: 'Doubao', from: '火山引擎', to: 'Volcengine' },
+  { id: 'alibailian', from: '阿里云百炼', to: 'Alibaba Cloud Bailian' }
+];
+
 export async function getLlmProviders() {
   try {
     let list = await db.llmProviders.findMany();
@@ -52,6 +62,13 @@ export async function getLlmProviders() {
       if (list.some(p => RETIRED_PROVIDERS.includes(p.id))) {
         await db.llmProviders.deleteMany({ where: { id: { in: RETIRED_PROVIDERS } } });
         list = list.filter(p => !RETIRED_PROVIDERS.includes(p.id));
+      }
+      const stale = RENAMED_PROVIDERS.filter(r => list.some(p => p.id === r.id && p.name === r.from));
+      if (stale.length) {
+        await Promise.all(
+          stale.map(r => db.llmProviders.updateMany({ where: { id: r.id, name: r.from }, data: { name: r.to } }))
+        );
+        list = await db.llmProviders.findMany();
       }
       const have = new Set(list.map(p => p.id));
       const missing = BUILT_IN_PROVIDERS.filter(p => !have.has(p.id));
@@ -75,7 +92,7 @@ export async function getLlmProviders() {
       },
       {
         id: 'siliconcloud',
-        name: '硅基流动',
+        name: 'SiliconFlow',
         apiUrl: 'https://api.siliconflow.cn/v1/'
       },
       {
@@ -90,12 +107,12 @@ export async function getLlmProviders() {
       },
       {
         id: 'zhipu',
-        name: '智谱AI',
+        name: 'Zhipu AI',
         apiUrl: 'https://open.bigmodel.cn/api/paas/v4/'
       },
       {
         id: 'Doubao',
-        name: '火山引擎',
+        name: 'Volcengine',
         apiUrl: 'https://ark.cn-beijing.volces.com/api/v3/'
       },
       {
@@ -115,7 +132,7 @@ export async function getLlmProviders() {
       },
       {
         id: 'alibailian',
-        name: '阿里云百炼',
+        name: 'Alibaba Cloud Bailian',
         apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1'
       },
       ...BUILT_IN_PROVIDERS

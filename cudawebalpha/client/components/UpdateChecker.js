@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Button, Snackbar, Alert, Typography, Link, CircularProgress, LinearProgress } from '@mui/material';
+import { Box, Button, Snackbar, Alert, Typography, CircularProgress, LinearProgress } from '@mui/material';
 import UpdateIcon from '@mui/icons-material/Update';
 import { useTranslation } from 'react-i18next';
 
@@ -53,7 +53,7 @@ const UpdateChecker = () => {
       await window.electron.updater.downloadUpdate();
     } catch (error) {
       console.error('下载更新失败:', error);
-      setUpdateError(error.message || '下载更新失败');
+      setUpdateError(error.message || 'Failed to download update');
       setDownloading(false);
     }
   };
@@ -80,8 +80,7 @@ const UpdateChecker = () => {
       setUpdateAvailable(true);
       setUpdateInfo(prev => ({
         ...prev,
-        ...info,
-        releaseUrl: `https://github.com/ConardLi/cudaweb-client/releases`
+        ...info
       }));
       setOpen(true);
     });
@@ -200,30 +199,15 @@ const UpdateChecker = () => {
             )}
 
             <Box sx={{ mt: 2, display: 'flex', gap: 2 }}>
-              {/* {!downloading && !updateDownloaded ? (
-                <Button
-                  variant="contained"
-                  color="primary"
-                  disabled={checking || downloading}
-                  onClick={downloadUpdate}
-                >
+              {!downloading && !updateDownloaded ? (
+                <Button variant="contained" color="primary" disabled={checking} onClick={downloadUpdate}>
                   {t('update.downloadNow')}
                 </Button>
               ) : updateDownloaded ? (
-                <Button
-                  variant="contained"
-                  color="primary"
-                  onClick={installUpdate}
-                >
+                <Button variant="contained" color="primary" onClick={installUpdate}>
                   {t('update.installNow')}
                 </Button>
-              ) : null} */}
-
-              {updateInfo?.releaseUrl && (
-                <Link href={updateInfo.releaseUrl} target="_blank" rel="noopener noreferrer">
-                  <Button variant="outlined">{t('update.viewRelease')}</Button>
-                </Link>
-              )}
+              ) : null}
             </Box>
           </Box>
         </Alert>

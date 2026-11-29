@@ -22,7 +22,7 @@ export async function processDataDistillationTask(task) {
     try {
       taskNote = JSON.parse(task.note);
     } catch (error) {
-      throw new Error(`任务配置解析失败: ${error.message}`);
+      throw new Error(`Failed to parse task configuration: ${error.message}`);
     }
 
     // 解析模型信息
@@ -30,7 +30,7 @@ export async function processDataDistillationTask(task) {
     try {
       modelInfo = JSON.parse(task.modelInfo);
     } catch (error) {
-      throw new Error(`模型信息解析失败: ${error.message}`);
+      throw new Error(`Failed to parse model info: ${error.message}`);
     }
 
     const {
@@ -67,10 +67,10 @@ export async function processDataDistillationTask(task) {
     // 更新任务初始状态
     await updateTask(task.id, {
       totalCount: estimatedQuestions,
-      detail: `开始构建标签树，层级: ${levels}, 每层标签数: ${tagsPerLevel}, 每标签问题数: ${questionsPerTag}`
+      detail: `Building tag tree: levels ${levels}, tags per level ${tagsPerLevel}, questions per tag ${questionsPerTag}`
     });
     console.log(
-      `[数据蒸馏任务 ${task.id}] 开始构建标签树，层级: ${levels}, 每层标签数: ${tagsPerLevel}, 每标签问题数: ${questionsPerTag}`
+      `[Distill task ${task.id}] Building tag tree: levels ${levels}, tags per level ${tagsPerLevel}, questions per tag ${questionsPerTag}`
     );
 
     // 阶段1: 构建标签树
@@ -126,7 +126,7 @@ export async function processDataDistillationTask(task) {
     await updateTask(task.id, {
       status: 1,
       completedCount: progress.datasetsBuilt + progress.multiTurnDatasetsBuilt,
-      detail: `蒸馏任务完成: 标签 ${progress.tagsBuilt}/${progress.tagsTotal}, 问题 ${progress.questionsBuilt}/${progress.questionsTotal}, 单轮数据集 ${progress.datasetsBuilt}/${progress.datasetsTotal}, 多轮数据集 ${progress.multiTurnDatasetsBuilt}/${progress.multiTurnDatasetsTotal}`,
+      detail: `Distill complete: tags ${progress.tagsBuilt}/${progress.tagsTotal}, questions ${progress.questionsBuilt}/${progress.questionsTotal}, single-turn datasets ${progress.datasetsBuilt}/${progress.datasetsTotal}, multi-turn datasets ${progress.multiTurnDatasetsBuilt}/${progress.multiTurnDatasetsTotal}`,
       endTime: new Date()
     });
 
@@ -135,8 +135,8 @@ export async function processDataDistillationTask(task) {
     console.error('处理数据蒸馏任务出错:', error);
     await updateTask(task.id, {
       status: 2,
-      detail: `处理失败: ${error.message}`,
-      note: `处理失败: ${error.message}`,
+      detail: `Failed: ${error.message}`,
+      note: `Failed: ${error.message}`,
       endTime: new Date()
     });
   }
@@ -160,7 +160,7 @@ async function buildTagTree({
 
   // 更新任务状态
   await updateTask(taskId, {
-    detail: `正在构建标签树 (层级: ${levels})`
+    detail: `Building tag tree (levels: ${levels})`
   });
 
   // 获取项目名称作为根标签
@@ -180,14 +180,14 @@ async function buildTagTree({
     // 检查任务是否被中断
     const latestTask = await db.task.findUnique({ where: { id: taskId } });
     if (latestTask.status === 2 || latestTask.status === 3) {
-      throw new Error('任务已被中断');
+      throw new Error('Task was interrupted');
     }
 
     if (level > levels) return;
 
     // 更新阶段
     await updateTask(taskId, {
-      detail: `正在构建第 ${level} 层标签...`
+      detail: `Building level ${level} tags...`
     });
 
     // 获取当前层级已有标签
@@ -240,7 +240,7 @@ async function buildTagTree({
         // 更新进度
         progress.tagsBuilt += response.data.length;
         await updateTask(taskId, {
-          detail: `已创建 ${progress.tagsBuilt}/${progress.tagsTotal} 个标签 (第 ${level} 层)`
+          detail: `Created ${progress.tagsBuilt}/${progress.tagsTotal} tags (level ${level})`
         });
 
         currentLevelTags = [...currentLevelTags, ...response.data];
@@ -285,7 +285,7 @@ async function generateQuestionsForTags({
   console.log(`[任务 ${taskId}] 开始生成问题`);
 
   await updateTask(taskId, {
-    detail: '正在为叶子标签生成问题...'
+    detail: 'Generating questions for leaf tags...'
   });
 
   try {
@@ -347,7 +347,7 @@ async function generateQuestionsForTags({
       // 检查任务是否被中断
       const latestTask = await db.task.findUnique({ where: { id: taskId } });
       if (latestTask.status === 2 || latestTask.status === 3) {
-        throw new Error('任务已被中断');
+        throw new Error('Task was interrupted');
       }
 
       const batch = generateTasks.slice(i, i + concurrencyLimit);
@@ -369,9 +369,9 @@ async function generateQuestionsForTags({
 
             progress.questionsBuilt += response.data.length;
             await updateTask(taskId, {
-              detail: `[数据蒸馏任务 ${taskId}] 已生成 ${progress.questionsBuilt}/${progress.questionsTotal} 个问题`
+              detail: `[Distill task ${taskId}] Generated ${progress.questionsBuilt}/${progress.questionsTotal} questions`
             });
-            console.log(`[数据蒸馏任务 ${taskId}] 已生成 ${progress.questionsBuilt}/${progress.questionsTotal} 个问题`);
+            console.log(`[Distill task ${taskId}] Generated ${progress.questionsBuilt}/${progress.questionsTotal} questions`);
           } catch (error) {
             console.error(`[任务 ${taskId}] 为标签 "${tag.label}" 生成问题失败:`, error.message);
           }
@@ -393,7 +393,7 @@ async function generateDatasetsForQuestions({ taskId, projectId, model, language
   console.log(`[任务 ${taskId}] 开始生成单轮数据集`);
 
   await updateTask(taskId, {
-    detail: '正在生成单轮对话数据集...'
+    detail: 'Generating single-turn datasets...'
   });
 
   try {
@@ -423,7 +423,7 @@ async function generateDatasetsForQuestions({ taskId, projectId, model, language
       // 检查任务是否被中断
       const latestTask = await db.task.findUnique({ where: { id: taskId } });
       if (latestTask.status === 2 || latestTask.status === 3) {
-        throw new Error('任务已被中断');
+        throw new Error('Task was interrupted');
       }
 
       const batch = unansweredQuestions.slice(i, i + concurrencyLimit);
@@ -441,9 +441,9 @@ async function generateDatasetsForQuestions({ taskId, projectId, model, language
             progress.datasetsBuilt++;
             await updateTask(taskId, {
               completedCount: progress.datasetsBuilt,
-              detail: `[数据蒸馏任务 ${taskId}] 已生成 ${progress.datasetsBuilt}/${progress.datasetsTotal} 个单轮数据集`
+              detail: `[Distill task ${taskId}] Generated ${progress.datasetsBuilt}/${progress.datasetsTotal} single-turn datasets`
             });
-            console.log(`已生成 ${progress.datasetsBuilt}/${progress.datasetsTotal} 个单轮数据集`);
+            console.log(`Generated ${progress.datasetsBuilt}/${progress.datasetsTotal} single-turn datasets`);
           } catch (error) {
             console.error(`[任务 ${taskId}] 为问题 "${question.id}" 生成数据集失败:`, error.message);
           }
@@ -472,7 +472,7 @@ async function generateMultiTurnDatasetsForQuestions({
   console.log(`[任务 ${taskId}] 开始生成多轮对话数据集`);
 
   await updateTask(taskId, {
-    detail: '正在生成多轮对话数据集...'
+    detail: 'Generating multi-turn datasets...'
   });
 
   try {
@@ -493,7 +493,7 @@ async function generateMultiTurnDatasetsForQuestions({
     // 检查配置
     if (!multiTurnConfig.scenario || !multiTurnConfig.roleA || !multiTurnConfig.roleB || !multiTurnConfig.rounds) {
       console.error(`[任务 ${taskId}] 项目未配置多轮对话参数，跳过多轮对话生成`);
-      throw new Error('项目未配置多轮对话参数');
+      throw new Error('Multi-turn settings are not configured for this project');
     }
 
     // 获取所有已回答的问题
@@ -531,7 +531,7 @@ async function generateMultiTurnDatasetsForQuestions({
       // 检查任务是否被中断
       const latestTask = await db.task.findUnique({ where: { id: taskId } });
       if (latestTask.status === 2 || latestTask.status === 3) {
-        throw new Error('任务已被中断');
+        throw new Error('Task was interrupted');
       }
 
       const batch = questionsForMultiTurn.slice(i, i + multiTurnConcurrency);
@@ -552,10 +552,10 @@ async function generateMultiTurnDatasetsForQuestions({
             progress.multiTurnDatasetsBuilt++;
             await updateTask(taskId, {
               completedCount: progress.multiTurnDatasetsBuilt,
-              detail: `已生成 ${progress.multiTurnDatasetsBuilt}/${progress.multiTurnDatasetsTotal} 个多轮对话数据集`
+              detail: `Generated ${progress.multiTurnDatasetsBuilt}/${progress.multiTurnDatasetsTotal} multi-turn datasets`
             });
             console.log(
-              `已生成 ${progress.multiTurnDatasetsBuilt}/${progress.multiTurnDatasetsTotal} 个多轮对话数据集`
+              `Generated ${progress.multiTurnDatasetsBuilt}/${progress.multiTurnDatasetsTotal} multi-turn datasets`
             );
           } catch (error) {
             console.error(`[任务 ${taskId}] 为问题 "${question.id}" 生成多轮对话失败:`, error.message);

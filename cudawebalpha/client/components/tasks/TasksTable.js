@@ -22,6 +22,8 @@ import { zhCN, enUS } from 'date-fns/locale';
 import TaskStatusChip from './TaskStatusChip';
 import TaskProgress from './TaskProgress';
 import TaskActions from './TaskActions';
+import EmptyState from '@/components/common/EmptyState';
+import TaskAltIcon from '@mui/icons-material/TaskAlt';
 
 export default function TasksTable({
   tasks,
@@ -125,8 +127,13 @@ export default function TasksTable({
               </TableRow>
             ) : tasks.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} align="center" sx={{ py: 6 }}>
-                  <Typography variant="body1">{t('tasks.empty')}</Typography>
+                <TableCell colSpan={10} sx={{ borderBottom: 0 }}>
+                  <EmptyState
+                    compact
+                    icon={TaskAltIcon}
+                    title={t('tasks.empty')}
+                    description={t('tasks.emptyDescription')}
+                  />
                 </TableCell>
               </TableRow>
             ) : (

@@ -67,7 +67,10 @@ export async function POST(request) {
     }
   }
 
-  const url = `${base}/models`;
+  // Ollama's native API (base ending in /api, as the built-in Ollama entry
+  // is stored) lists models at /api/tags; /api/models is a 404, which made a
+  // running Ollama show as down. OpenAI-compatible bases use /models.
+  const url = /\/api$/.test(base) ? `${base}/tags` : `${base}/models`;
   const headers = { Accept: 'application/json' };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 

@@ -31,7 +31,7 @@ export async function GET(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '对话数据集不存在'
+          message: 'Conversation dataset not found'
         },
         { status: 404 }
       );
@@ -41,7 +41,7 @@ export async function GET(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '对话数据集不属于指定项目'
+          message: 'The conversation dataset does not belong to this project'
         },
         { status: 403 }
       );
@@ -75,7 +75,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '对话数据集不存在'
+          message: 'Conversation dataset not found'
         },
         { status: 404 }
       );
@@ -85,7 +85,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '对话数据集不属于指定项目'
+          message: 'The conversation dataset does not belong to this project'
         },
         { status: 403 }
       );
@@ -110,7 +110,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '没有有效的更新字段'
+          message: 'No valid fields to update'
         },
         { status: 400 }
       );
@@ -148,7 +148,7 @@ export async function DELETE(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '对话数据集不存在'
+          message: 'Conversation dataset not found'
         },
         { status: 404 }
       );
@@ -158,7 +158,7 @@ export async function DELETE(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '对话数据集不属于指定项目'
+          message: 'The conversation dataset does not belong to this project'
         },
         { status: 403 }
       );
@@ -168,7 +168,7 @@ export async function DELETE(request, { params }) {
 
     return NextResponse.json({
       success: true,
-      message: '删除成功'
+      message: 'Deleted'
     });
   } catch (error) {
     console.error('删除多轮对话数据集失败:', error);

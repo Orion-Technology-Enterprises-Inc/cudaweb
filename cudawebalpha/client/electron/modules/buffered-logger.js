@@ -141,11 +141,12 @@ class BufferedLogger {
     }
     
     this.isFlushing = true;
-    
+
+    // Outside the try so the catch below can put these back if the write fails.
+    const logsToWrite = [...this.buffer];
+    this.buffer = [];
+
     try {
-      // Copy buffer and clear it
-      const logsToWrite = [...this.buffer];
-      this.buffer = [];
       
       // Write to file asynchronously
       const logContent = logsToWrite.join('');

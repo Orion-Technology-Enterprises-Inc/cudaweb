@@ -26,17 +26,17 @@ export async function POST(request, { params }) {
     // 获取项目信息
     const project = await getProject(projectId);
     if (!project) {
-      return NextResponse.json({ error: '项目不存在' }, { status: 404 });
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
     // 获取数据集问题
     const questions = await getDatasets(projectId, confirmedOnly);
     if (!questions || questions.length === 0) {
-      return NextResponse.json({ error: '没有可用的数据集问题' }, { status: 400 });
+      return NextResponse.json({ error: 'No dataset questions available' }, { status: 400 });
     }
 
     // 格式化数据集
-    const formattedData = formatDataset(questions, formatType, systemPrompt, includeCOT, customFields);
+    const formattedData = formatDataset(questions, formatType, systemPrompt, includeCOT, customFields, reasoningLanguage);
 
     // 创建临时目录
     const tempDir = path.join(os.tmpdir(), `hf-upload-${projectId}-${Date.now()}`);
@@ -125,7 +125,7 @@ export async function POST(request, { params }) {
 }
 
 // 格式化数据集
-function formatDataset(questions, formatType, systemPrompt, includeCOT, customFields) {
+function formatDataset(questions, formatType, systemPrompt, includeCOT, customFields, reasoningLanguage) {
   if (formatType === 'alpaca') {
     return questions.map(q => {
       const item = {
@@ -302,7 +302,7 @@ ${projectDescription || 'This dataset was created using the cudaweb tool.'}
 This dataset is in ${formatType} format.
 
 ## Creation Method
-This dataset was created using the [cudaweb](https://github.com/ConardLi/cudaweb-client) tool.
+This dataset was created using cudaweb (Orion Technology Enterprises).
 
 > cudaweb is a specialized application designed to streamline the creation of fine-tuning datasets for Large Language Models (LLMs). It offers an intuitive interface for uploading domain-specific files, intelligently splitting content, generating questions, and producing high-quality training data for model fine-tuning.
 

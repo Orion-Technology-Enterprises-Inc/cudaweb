@@ -42,27 +42,27 @@ export async function POST(request, { params }) {
 
     // 验证必填字段
     if (!question || !sourceType || !answerType) {
-      return NextResponse.json({ error: '缺少必要参数：question, sourceType, answerType' }, { status: 400 });
+      return NextResponse.json({ error: 'Missing required parameters: question, sourceType, answerType' }, { status: 400 });
     }
 
     // 验证数据源类型
     if (!['image', 'text'].includes(sourceType)) {
-      return NextResponse.json({ error: '无效的数据源类型' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid data source type' }, { status: 400 });
     }
 
     // 验证答案类型
     if (!['text', 'label', 'custom_format'].includes(answerType)) {
-      return NextResponse.json({ error: '无效的答案类型' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid answer type' }, { status: 400 });
     }
 
     // 如果是标签类型，验证 labels
     if (answerType === 'label' && (!labels || !Array.isArray(labels) || labels.length === 0)) {
-      return NextResponse.json({ error: '标签类型问题必须提供标签列表' }, { status: 400 });
+      return NextResponse.json({ error: 'Tag-type questions need a tag list' }, { status: 400 });
     }
 
     // 如果是自定义格式，验证 customFormat
     if (answerType === 'custom_format' && !customFormat) {
-      return NextResponse.json({ error: '自定义格式问题必须提供格式定义' }, { status: 400 });
+      return NextResponse.json({ error: 'Custom-format questions need a format definition' }, { status: 400 });
     }
 
     const template = await templateDb.createTemplate(projectId, {
@@ -99,7 +99,7 @@ export async function POST(request, { params }) {
           success: false,
           successCount: 0,
           failCount: 0,
-          message: '自动生成问题时发生错误'
+          message: 'An error occurred while generating questions automatically'
         };
       }
     }

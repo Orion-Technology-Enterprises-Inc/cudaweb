@@ -91,7 +91,7 @@ const isModelLoaded = (model, loadedOllamaModels = [], loadedLocalModels = []) =
  * @param {Function} props.onModelDeleted - Callback when a model is deleted
  * @param {boolean} props.isLoading - Whether models are being loaded
  */
-export default function EmptyChatState({ trainedModels = [], loadedOllamaModels = [], loadedLocalModels = [], onSelectModel, onModelDeleted, isLoading = false }) {
+export default function EmptyChatState({ trainedModels = [], loadedOllamaModels = [], loadedLocalModels = [], pairModelCount = 0, onSelectModel, onModelDeleted, isLoading = false }) {
   const theme = useTheme();
   const [deletingModelId, setDeletingModelId] = useState(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -107,7 +107,14 @@ export default function EmptyChatState({ trainedModels = [], loadedOllamaModels 
     return sorted.slice(0, 3);
   }, [trainedModels]);
 
-  const hasModels = trainedModels.length > 0;
+  // Anything the list on the left lets you pick: trained models, plus models
+  // a runtime (Ollama / Local HF) already has loaded. Counting only trained
+  // models said "No Models Available" next to a list of ready models.
+  const hasModels =
+    trainedModels.length > 0 ||
+    loadedOllamaModels.length > 0 ||
+    loadedLocalModels.length > 0 ||
+    pairModelCount > 0;
 
   // Open delete confirmation dialog
   const handleDeleteClick = (e, model) => {
@@ -212,7 +219,7 @@ export default function EmptyChatState({ trainedModels = [], loadedOllamaModels 
           <>
             Select a model from the list on the left to start chatting.
             <br />
-            Use the Load button on any unloaded model to load it first.
+            Models that are not loaded yet have a Load button - the first load can take a few seconds.
           </>
         ) : (
           <>
@@ -395,22 +402,6 @@ export default function EmptyChatState({ trainedModels = [], loadedOllamaModels 
           </Box>
         </>
       )}
-
-      {/* Help Text */}
-      <Box
-        sx={{
-          mt: 4,
-          p: 2,
-          borderRadius: 2,
-          bgcolor: alpha(theme.palette.info.main, 0.1),
-          maxWidth: 500
-        }}
-      >
-        <Typography variant="body2" color="text.secondary">
-          💡 <strong>Tip:</strong> In the sidebar on the left, click Load on a model, then click the model to start chatting.
-          Loading may take a few seconds the first time.
-        </Typography>
-      </Box>
 
       {/* Delete Confirmation Dialog */}
       <Dialog

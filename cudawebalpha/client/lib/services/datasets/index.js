@@ -49,20 +49,20 @@ export async function generateDatasetForQuestion(projectId, questionId, options)
 
     // 验证参数
     if (!projectId || !questionId || !model) {
-      throw new Error('缺少必要参数');
+      throw new Error('Missing required parameters');
     }
 
     // 获取问题
     const question = await getQuestionById(questionId);
     const questionTemplate = (await getQuestionTemplateById(question.id)) || { answerType: 'text' };
     if (!question) {
-      throw new Error('问题不存在');
+      throw new Error('Question not found');
     }
 
     // 获取文本块内容
     const chunk = await getChunkById(question.chunkId);
     if (!chunk) {
-      throw new Error('文本块不存在');
+      throw new Error('Text chunk not found');
     }
     const idDistill = ['Distilled Content', 'Image Chunk'].includes(chunk.name);
 

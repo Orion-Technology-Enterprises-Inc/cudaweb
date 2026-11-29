@@ -32,17 +32,17 @@ export async function generateMultiTurnConversation(projectId, questionId, confi
     // 1. 获取问题信息
     const question = await getQuestionById(questionId);
     if (!question) {
-      throw new Error('问题不存在');
+      throw new Error('Question not found');
     }
 
     if (question.projectId !== projectId) {
-      throw new Error('问题不属于指定项目');
+      throw new Error('The question does not belong to this project');
     }
 
     // 2. 获取文本块内容
     const chunk = await getChunkById(question.chunkId);
     if (!chunk) {
-      throw new Error('文本块不存在');
+      throw new Error('Text chunk not found');
     }
 
     // 3. 初始化对话消息数组
@@ -130,7 +130,7 @@ export async function generateMultiTurnConversation(projectId, questionId, confi
       score: 0,
       aiEvaluation: '',
       tags: '',
-      note: `基于问题 "${question.question}" 生成的多轮对话`
+      note: `Multi-turn conversation generated from "${question.question}"`
     };
 
     const result = await createDatasetConversation(conversationData);

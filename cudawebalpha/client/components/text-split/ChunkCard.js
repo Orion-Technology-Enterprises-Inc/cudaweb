@@ -26,6 +26,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import CleaningServicesIcon from '@mui/icons-material/CleaningServices';
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 
 // 编辑文本块对话框组件
 const EditChunkDialog = ({ open, chunk, onClose, onSave }) => {
@@ -118,7 +119,7 @@ export default function ChunkCard({
     } catch (error) {
       console.error(t('textSplit.fetchChunkError'), error);
       // 如果出错，使用原始预览数据
-      alert(t('textSplit.fetchChunkError'));
+      toast.error(t('textSplit.fetchChunkError'));
     }
   };
 

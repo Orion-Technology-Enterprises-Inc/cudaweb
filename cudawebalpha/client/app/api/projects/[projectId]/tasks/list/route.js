@@ -45,14 +45,14 @@ export async function GET(request, { params }) {
       total,
       page,
       limit,
-      message: '任务列表获取成功'
+      message: 'Tasks loaded'
     });
   } catch (error) {
     console.error('获取任务列表失败:', String(error));
     return NextResponse.json(
       {
         code: 500,
-        error: '获取任务列表失败',
+        error: 'Failed to load tasks',
         message: error.message
       },
       { status: 500 }

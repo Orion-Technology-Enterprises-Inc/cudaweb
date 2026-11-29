@@ -16,11 +16,11 @@ export async function POST(request, { params }) {
     const { model, language = 'zh-CN' } = await request.json();
 
     if (!projectId) {
-      return NextResponse.json({ success: false, message: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ success: false, message: 'Project ID is required' }, { status: 400 });
     }
 
     if (!model || !model.modelName) {
-      return NextResponse.json({ success: false, message: '模型配置不能为空' }, { status: 400 });
+      return NextResponse.json({ success: false, message: 'Model configuration is required' }, { status: 400 });
     }
 
     // #region agent log
@@ -32,7 +32,7 @@ export async function POST(request, { params }) {
       language: language || 'zh-CN',
       detail: '',
       totalCount: 0,
-      note: '准备开始批量评估数据集质量...',
+      note: 'Preparing batch dataset evaluation...',
       completedCount: 0
     };
     // #endregion
@@ -48,13 +48,13 @@ export async function POST(request, { params }) {
 
     return NextResponse.json({
       success: true,
-      message: '批量评估任务已创建',
+      message: 'Batch evaluation task created',
       data: { taskId: newTask.id }
     });
   } catch (error) {
     // #region agent log
     // #endregion
     console.error('创建批量评估任务失败:', error);
-    return NextResponse.json({ success: false, message: `创建任务失败: ${error.message}` }, { status: 500 });
+    return NextResponse.json({ success: false, message: `Failed to create task: ${error.message}` }, { status: 500 });
   }
 }

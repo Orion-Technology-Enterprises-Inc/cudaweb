@@ -7,7 +7,6 @@ export default function InProgressLayout({ children }) {
     <AppLayout
       currentProject={null}
       requireAuth={true}
-      showNavbar={true}
       projects={[]}
       sidebarWidthExpanded={260}>
       {children}

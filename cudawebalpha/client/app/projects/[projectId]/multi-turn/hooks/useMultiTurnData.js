@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 /**
  * 多轮对话数据管理Hook
@@ -134,7 +135,7 @@ export const useMultiTurnData = projectId => {
 
   // 删除对话数据集
   const handleDelete = async conversationId => {
-    if (!confirm(t('datasets.confirmDeleteConversation'))) {
+    if (!(await confirmAction(t('datasets.confirmDeleteConversation'), { title: 'Delete?', destructive: true }))) {
       return;
     }
 
@@ -168,7 +169,7 @@ export const useMultiTurnData = projectId => {
             method: 'DELETE'
           });
           if (!response.ok) {
-            throw new Error(`删除对话 ${id} 失败`);
+            throw new Error(`Failed to delete conversation ${id}`);
           }
           return { id, success: true };
         } catch (error) {
@@ -202,7 +203,7 @@ export const useMultiTurnData = projectId => {
       return;
     }
 
-    if (!confirm(t('common.confirmDelete', { count: idsToDelete.length }))) {
+    if (!(await confirmAction(t('common.confirmDelete', { count: idsToDelete.length }), { title: 'Delete?', destructive: true }))) {
       return;
     }
 

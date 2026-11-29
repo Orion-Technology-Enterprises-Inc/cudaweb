@@ -4,6 +4,11 @@
 
 import { alpha } from '@mui/material/styles';
 
+const lightShellBg = theme => theme.palette.background.subtle || theme.palette.background.default;
+const hoverOverlay = theme => alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.04);
+const softOverlay = theme => alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.05 : 0.04);
+const brandOverlay = (theme, opacity) => alpha(theme.palette.primary.main, opacity);
+
 // Floating Panel styles - compact version
 export const getFloatingPanelStyles = (theme, expanded) => ({
   position: 'fixed',
@@ -12,11 +17,11 @@ export const getFloatingPanelStyles = (theme, expanded) => ({
   width: expanded ? 240 : 64,
   maxHeight: 'min(500px, calc(100vh - 100px))', // Compact height, max 500px
   borderRadius: 2,
-  bgcolor: theme.palette.mode === 'dark' ? theme.palette.background.paper : '#F5F5F5',
+  bgcolor: theme.palette.mode === 'dark' ? theme.palette.background.paper : lightShellBg(theme),
   border: `1px solid ${theme.palette.divider}`,
   boxShadow: theme.palette.mode === 'dark'
-    ? '0 8px 32px rgba(0, 0, 0, 0.4)'
-    : '0 8px 32px rgba(0, 0, 0, 0.12)',
+    ? `0 8px 32px ${alpha(theme.palette.common.black, 0.4)}`
+    : `0 8px 32px ${alpha(theme.palette.common.black, 0.12)}`,
   transition: theme.transitions.create(['width'], {
     easing: theme.transitions.easing.easeInOut,
     duration: theme.transitions.duration.standard
@@ -67,10 +72,10 @@ export const panelListStyles = (expanded) => ({
   },
   '&::-webkit-scrollbar-thumb': {
     borderRadius: 2,
-    bgcolor: 'rgba(0, 0, 0, 0.2)'
+    bgcolor: theme => alpha(theme.palette.text.primary, 0.2)
   },
   '&::-webkit-scrollbar-thumb:hover': {
-    bgcolor: 'rgba(0, 0, 0, 0.3)'
+    bgcolor: theme => alpha(theme.palette.text.primary, 0.3)
   }
 });
 
@@ -94,22 +99,15 @@ export const getNavItemButtonStyles = (theme, active, expanded, disabled = false
       duration: theme.transitions.duration.shorter
     }),
     ...(active && {
-      bgcolor:
-        theme.palette.mode === 'dark'
-          ? 'rgba(76, 175, 80, 0.15)'
-          : 'rgba(76, 175, 80, 0.1)'
+      bgcolor: brandOverlay(theme, theme.palette.mode === 'dark' ? 0.15 : 0.1)
     }),
     ...(!active && {
       bgcolor: 'transparent'
     }),
     '&:hover:not(.Mui-disabled)': {
       bgcolor: active
-        ? theme.palette.mode === 'dark'
-          ? 'rgba(76, 175, 80, 0.2)'
-          : 'rgba(76, 175, 80, 0.12)'
-        : theme.palette.mode === 'dark'
-        ? 'rgba(255, 255, 255, 0.05)'
-        : 'rgba(0, 0, 0, 0.04)'
+        ? brandOverlay(theme, theme.palette.mode === 'dark' ? 0.2 : 0.12)
+        : softOverlay(theme)
     },
     '&:focus-visible': {
       outline: `2px solid ${theme.palette.primary.main}`,
@@ -134,7 +132,7 @@ export const getNavItemIconStyles = (theme, active, expanded) => {
     width: expanded ? 36 : 24,
     flexShrink: 0,
     color: active
-      ? '#4CAF50'
+      ? theme.palette.primary.main
       : theme.palette.text.secondary,
     transition: theme.transitions.create(['color', 'min-width', 'max-width', 'width'], {
       easing: theme.transitions.easing.easeOut,
@@ -204,17 +202,15 @@ export const getSubmenuItemStyles = (theme, active) => ({
   mb: 0.25,
   bgcolor: active
     ? theme.palette.mode === 'dark'
-      ? 'rgba(76, 175, 80, 0.15)'
-      : 'rgba(76, 175, 80, 0.1)'
+      ? brandOverlay(theme, 0.15)
+      : brandOverlay(theme, 0.1)
     : 'transparent',
   '&:hover': {
     bgcolor: active
       ? theme.palette.mode === 'dark'
-        ? 'rgba(76, 175, 80, 0.2)'
-        : 'rgba(76, 175, 80, 0.12)'
-      : theme.palette.mode === 'dark'
-      ? 'rgba(255, 255, 255, 0.05)'
-      : 'rgba(0, 0, 0, 0.04)'
+        ? brandOverlay(theme, 0.2)
+        : brandOverlay(theme, 0.12)
+      : softOverlay(theme)
   }
 });
 
@@ -243,7 +239,7 @@ export const getToggleButtonStyles = (theme, expanded) => {
       duration: theme.transitions.duration.shorter
     }),
     '&:hover': {
-      bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
+      bgcolor: hoverOverlay(theme),
       color: theme.palette.text.primary
     },
     '&:focus-visible': {
@@ -259,4 +255,3 @@ export const getToggleButtonStyles = (theme, expanded) => {
     }
   };
 };
-

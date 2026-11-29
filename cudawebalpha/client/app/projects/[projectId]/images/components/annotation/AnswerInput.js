@@ -381,7 +381,7 @@ export default function AnswerInput({
                   maxHeight: '150px',
                   fontFamily: 'Monaco, Consolas, "Courier New", monospace',
                   lineHeight: 1.5,
-                  color: '#2d3748'
+                  color: 'inherit'
                 }}
               >
                 {typeof customFormat === 'string' ? customFormat : JSON.stringify(customFormat, null, 2)}

@@ -83,13 +83,13 @@ export default function ModelSelector({
   const getStatusIndicator = (status) => {
     switch (status) {
       case 'selected':
-        return <FiberManualRecordIcon sx={{ fontSize: 10, color: '#2196f3' }} />;
+        return <FiberManualRecordIcon sx={{ fontSize: 10, color: 'info.main' }} />;
       case 'loading':
         return <CircularProgress size={10} />;
       case 'loaded':
-        return <FiberManualRecordIcon sx={{ fontSize: 10, color: '#4caf50' }} />;
+        return <FiberManualRecordIcon sx={{ fontSize: 10, color: 'success.main' }} />;
       case 'notLoaded':
-        return <FiberManualRecordIcon sx={{ fontSize: 10, color: '#f44336' }} />;
+        return <FiberManualRecordIcon sx={{ fontSize: 10, color: 'error.main' }} />;
       default:
         return null;
     }

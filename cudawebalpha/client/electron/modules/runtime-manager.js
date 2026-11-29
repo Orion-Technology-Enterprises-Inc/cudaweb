@@ -1381,7 +1381,7 @@ function runBootstrap(mainWindow = null) {
 
       // Track process for cleanup
       activeBootstrapProcess = bootstrapProcess;
-      handleBootstrapProcess(bootstrapProcess, mainWindow, resolve, reject, logFile);
+      handleBootstrapProcess(bootstrapProcess, mainWindow, resolve, reject, logFile, () => touchBootstrapActivity());
     } else {
       // Unix (macOS/Linux)
       if (app.isPackaged && process.resourcesPath) {
@@ -1444,7 +1444,7 @@ function runBootstrap(mainWindow = null) {
 
       // Track process for cleanup
       activeBootstrapProcess = bootstrapProcess;
-      handleBootstrapProcess(bootstrapProcess, mainWindow, resolve, reject, logFile);
+      handleBootstrapProcess(bootstrapProcess, mainWindow, resolve, reject, logFile, () => touchBootstrapActivity());
     }
   });
 
@@ -1534,7 +1534,10 @@ function runBootstrap(mainWindow = null) {
   return Promise.race([bootstrapExecutionPromise, timeoutPromise]);
 }
 
-function handleBootstrapProcess(process, mainWindow, resolve, reject, logFile = null) {
+// onActivity: called on every chunk of output so a slow download postpones the
+// idle timeout. Passed in because the timer lives in the caller's scope - this
+// function used to call it by name and threw a ReferenceError on first output.
+function handleBootstrapProcess(process, mainWindow, resolve, reject, logFile = null, onActivity = () => {}) {
   let stdout = "";
   let stderr = "";
 
@@ -1556,7 +1559,7 @@ function handleBootstrapProcess(process, mainWindow, resolve, reject, logFile = 
   process.stdout?.on("data", (data) => {
     // Downloading a 1.9GB wheel is slow, not stalled. Every chunk of output
     // pushes the idle deadline back so progress is never mistaken for a hang.
-    touchBootstrapActivity();
+    onActivity();
     const output = data.toString();
     stdout += output;
     const trimmed = output.trim();
@@ -1575,7 +1578,7 @@ function handleBootstrapProcess(process, mainWindow, resolve, reject, logFile = 
   process.stderr?.on("data", (data) => {
     // pip writes its progress to stderr, so this is the handler that actually
     // keeps a long download alive.
-    touchBootstrapActivity();
+    onActivity();
     const output = data.toString();
     stderr += output;
     const trimmed = output.trim();

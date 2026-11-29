@@ -36,6 +36,7 @@ import { useAnnotation } from './hooks/useAnnotation';
 import { useQuestionEdit } from '../questions/hooks/useQuestionEdit';
 import QuestionEditDialog from '../questions/components/QuestionEditDialog';
 import TemplateFormDialog from '../questions/components/template/TemplateFormDialog';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 export default function ImagesPage() {
   const { projectId } = useParams();
@@ -163,17 +164,17 @@ export default function ImagesPage() {
 
   // 删除图片
   const handleDeleteImage = async imageId => {
-    if (!confirm(t('images.deleteConfirm', { defaultValue: '确定要删除这张图片吗？' }))) {
+    if (!(await confirmAction(t('images.deleteConfirm', { defaultValue: 'Delete this image?' }), { title: 'Delete?', destructive: true }))) {
       return;
     }
 
     try {
       await axios.delete(`/api/projects/${projectId}/images?imageId=${imageId}`);
-      toast.success(t('images.deleteSuccess', { defaultValue: '删除成功' }));
+      toast.success(t('images.deleteSuccess', { defaultValue: 'Deleted' }));
       fetchImages();
     } catch (error) {
       console.error('Failed to delete image:', error);
-      toast.error(t('images.deleteFailed', { defaultValue: '删除失败' }));
+      toast.error(t('images.deleteFailed', { defaultValue: 'Delete failed' }));
     }
   };
 
@@ -185,12 +186,10 @@ export default function ImagesPage() {
     }
 
     if (
-      !confirm(
-        t('images.batchDeleteConfirm', {
-          defaultValue: `确定要删除选中的 ${selectedIds.length} 张图片吗？`,
+      !(await confirmAction(t('images.batchDeleteConfirm', {
+          defaultValue: `Delete the ${selectedIds.length} selected images?`,
           count: selectedIds.length
-        })
-      )
+        }), { title: 'Delete?', destructive: true }))
     ) {
       return;
     }
@@ -234,7 +233,7 @@ export default function ImagesPage() {
       fetchImages();
     } catch (error) {
       console.error('Batch delete failed:', error);
-      toast.error(t('images.batchDeleteFailed', { defaultValue: '批量删除失败' }));
+      toast.error(t('images.batchDeleteFailed', { defaultValue: 'Batch delete failed' }));
     } finally {
       setLoading(false);
     }

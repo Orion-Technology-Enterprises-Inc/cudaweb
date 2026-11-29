@@ -13,7 +13,7 @@ export async function GET(request, { params }) {
 
     // 验证项目ID
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -39,6 +39,6 @@ export async function GET(request, { params }) {
     }
   } catch (error) {
     console.error('获取问题树形数据失败:', String(error));
-    return NextResponse.json({ error: error.message || '获取问题树形数据失败' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to load question tree' }, { status: 500 });
   }
 }

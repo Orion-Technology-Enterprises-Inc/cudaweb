@@ -236,7 +236,7 @@ const DistillTreeView = forwardRef(function DistillTreeView(
       } catch (error) {
         console.error('删除标签失败:', error);
         console.error('错误详情:', error.response ? error.response.data : '无响应数据');
-        alert(`删除标签失败: ${error.message}`);
+        toast.error(`Failed to delete tag: ${error.message}`);
       }
     };
 
@@ -308,7 +308,7 @@ const DistillTreeView = forwardRef(function DistillTreeView(
       // 首先检查项目是否配置了多轮对话设置
       const configResponse = await axios.get(`/api/projects/${projectId}/tasks`);
       if (configResponse.status !== 200) {
-        throw new Error('获取项目配置失败');
+        throw new Error('Failed to load project configuration');
       }
 
       const config = configResponse.data;
@@ -328,12 +328,12 @@ const DistillTreeView = forwardRef(function DistillTreeView(
         !multiTurnConfig.rounds ||
         multiTurnConfig.rounds < 1
       ) {
-        throw new Error('请先在项目设置中配置多轮对话相关参数');
+        throw new Error('Configure multi-turn settings in Project Settings first');
       }
 
       // 检查是否选择了模型
       if (!selectedModel || Object.keys(selectedModel).length === 0) {
-        throw new Error('请先选择一个模型');
+        throw new Error('Select a model first');
       }
 
       // 调用多轮对话生成API

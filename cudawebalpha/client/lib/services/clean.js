@@ -18,14 +18,14 @@ export async function cleanDataForChunk(projectId, chunkId, options) {
     const { model, language = '中文' } = options;
 
     if (!model) {
-      throw new Error('模型名称不能为空');
+      throw new Error('Model name is required');
     }
 
     // 并行获取文本块内容和项目配置
     const chunk = await getChunkById(chunkId);
 
     if (!chunk) {
-      throw new Error('文本块不存在');
+      throw new Error('Text chunk not found');
     }
 
     // 创建LLM客户端
@@ -40,7 +40,7 @@ export async function cleanDataForChunk(projectId, chunkId, options) {
     const cleanedContent = response.trim();
 
     if (!cleanedContent) {
-      throw new Error('数据清洗失败：返回内容为空');
+      throw new Error('Data cleaning failed: the response was empty');
     }
 
     // 更新文本块内容

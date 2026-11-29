@@ -195,16 +195,16 @@ const LocalExportTab = ({
           headers: ['instruction', 'input', 'output', 'system'],
           rows: [
             {
-              instruction: t('export.sampleInstruction', '人类指令（必填）'),
+              instruction: t('export.sampleInstruction', 'User instruction (required)'),
               input: '',
-              output: t('export.sampleOutput', '模型回答（必填）'),
-              system: t('export.sampleSystem', '系统提示词（选填）')
+              output: t('export.sampleOutput', 'Model answer (required)'),
+              system: t('export.sampleSystem', 'System prompt (optional)')
             },
             {
-              instruction: t('export.sampleInstruction2', '第二个指令'),
+              instruction: t('export.sampleInstruction2', 'Second instruction'),
               input: '',
-              output: t('export.sampleOutput2', '第二个回答'),
-              system: t('export.sampleSystemShort', '系统提示词')
+              output: t('export.sampleOutput2', 'Second answer'),
+              system: t('export.sampleSystemShort', 'System prompt')
             }
           ]
         };
@@ -216,14 +216,14 @@ const LocalExportTab = ({
             {
               instruction: customInstruction || t('export.fixedInstruction', '固定的指令内容'),
               input: t('export.sampleInput', '人类问题（必填）'),
-              output: t('export.sampleOutput', '模型回答（必填）'),
-              system: t('export.sampleSystem', '系统提示词（选填）')
+              output: t('export.sampleOutput', 'Model answer (required)'),
+              system: t('export.sampleSystem', 'System prompt (optional)')
             },
             {
               instruction: customInstruction || t('export.fixedInstruction', '固定的指令内容'),
-              input: t('export.sampleInput2', '第二个问题'),
-              output: t('export.sampleOutput2', '第二个回答'),
-              system: t('export.sampleSystemShort', '系统提示词')
+              input: t('export.sampleInput2', 'Second question'),
+              output: t('export.sampleOutput2', 'Second answer'),
+              system: t('export.sampleSystemShort', 'System prompt')
             }
           ]
         };
@@ -239,15 +239,15 @@ const LocalExportTab = ({
                   messages: [
                     {
                       role: 'system',
-                      content: t('export.sampleSystem', '系统提示词（选填）')
+                      content: t('export.sampleSystem', 'System prompt (optional)')
                     },
                     {
                       role: 'user',
-                      content: t('export.sampleUserMessage', '人类指令') // 映射到 question 字段
+                      content: t('export.sampleUserMessage', 'User instruction') // 映射到 question 字段
                     },
                     {
                       role: 'assistant',
-                      content: t('export.sampleAssistantMessage', '模型回答') // 映射到 cot+answer 字段
+                      content: t('export.sampleAssistantMessage', 'Model answer') // 映射到 cot+answer 字段
                     }
                   ]
                 }
@@ -265,10 +265,10 @@ const LocalExportTab = ({
           messages: JSON.stringify(
             {
               reasoning_language: 'English',
-              developer: t('export.sampleSystem', '系统提示词（选填）'),
-              user: t('export.sampleUserMessage', '人类指令'), // 映射到 question 字段
-              analysis: t('export.sampleAnalysis', '模型的思维链内容'), // 映射到 cot 字段
-              final: t('export.sampleFinal', '模型回答'), // 映射到 answer 字段
+              developer: t('export.sampleSystem', 'System prompt (optional)'),
+              user: t('export.sampleUserMessage', 'User instruction'), // 映射到 question 字段
+              analysis: t('export.sampleAnalysis', 'Model chain of thought'), // 映射到 cot 字段
+              final: t('export.sampleFinal', 'Model answer'), // 映射到 answer 字段
               messages: [
                 {
                   role: 'system',
@@ -412,7 +412,7 @@ const LocalExportTab = ({
                 placeholder={t('export.instructionPlaceholder', '请输入固定的指令内容')}
                 helperText={t(
                   'export.instructionHelperText',
-                  '当使用 input 字段时，可以在这里指定固定的 instruction 内容'
+                  'When the input field is used, set a fixed instruction here'
                 )}
               />
             )}
@@ -533,41 +533,41 @@ const LocalExportTab = ({
                           final: t('export.sampleModelAnswer'), // 映射到 answer 字段
                           messages: [
                             {
-                              content: t('export.sampleSystem', '系统提示词（选填）'),
+                              content: t('export.sampleSystem', 'System prompt (optional)'),
                               role: 'system',
                               thinking: null
                             },
                             {
-                              content: t('export.sampleUserMessage', '人类指令'),
+                              content: t('export.sampleUserMessage', 'User instruction'),
                               role: 'user',
                               thinking: null
                             },
                             {
-                              content: t('export.sampleAssistantMessage', '模型回答'),
+                              content: t('export.sampleAssistantMessage', 'Model answer'),
                               role: 'assistant',
-                              thinking: t('export.sampleThinking', '模型的思维链内容')
+                              thinking: t('export.sampleThinking', 'Model chain of thought')
                             }
                           ]
                         },
                         null,
                         2
                       )
-                    : '{"reasoning_language": "English","developer": "系统提示词（选填）", "user": "人类指令", "analysis": "模型的思维链内容", "final": "模型回答", "messages": [{"role": "user", "content": "人类指令", "thinking": "null"}, {"role": "assistant", "content": "模型回答", "thinking": "模型的思维链内容"}]}'
+                    : '{"reasoning_language": "English","developer": "System prompt (optional)", "user": "User instruction", "analysis": "Model chain of thought", "final": "Model answer", "messages": [{"role": "user", "content": "User instruction", "thinking": "null"}, {"role": "assistant", "content": "Model answer", "thinking": "Model chain of thought"}]}'
                   : formatType === 'alpaca'
                     ? fileFormat === 'json'
                       ? JSON.stringify(
                           [
                             {
-                              instruction: t('export.sampleInstruction', '人类指令（必填）'), // 映射到 question 字段
-                              input: t('export.sampleInputOptional', '人类输入（选填）'),
-                              output: t('export.sampleOutput', '模型回答（必填）'), // 映射到 cot+answer 字段
-                              system: t('export.sampleSystem', '系统提示词（选填）')
+                              instruction: t('export.sampleInstruction', 'User instruction (required)'), // 映射到 question 字段
+                              input: t('export.sampleInputOptional', 'User input (optional)'),
+                              output: t('export.sampleOutput', 'Model answer (required)'), // 映射到 cot+answer 字段
+                              system: t('export.sampleSystem', 'System prompt (optional)')
                             }
                           ],
                           null,
                           2
                         )
-                      : '{"instruction": "人类指令（必填）", "input": "人类输入（选填）", "output": "模型回答（必填）", "system": "系统提示词（选填）"}\n{"instruction": "第二个指令", "input": "", "output": "第二个回答", "system": "系统提示词"}'
+                      : '{"instruction": "User instruction (required)", "input": "User input (optional)", "output": "Model answer (required)", "system": "System prompt (optional)"}\n{"instruction": "Second instruction", "input": "", "output": "Second answer", "system": "System prompt"}'
                     : fileFormat === 'json'
                       ? JSON.stringify(
                           [
@@ -575,15 +575,15 @@ const LocalExportTab = ({
                               messages: [
                                 {
                                   role: 'system',
-                                  content: t('export.sampleSystem', '系统提示词（选填）')
+                                  content: t('export.sampleSystem', 'System prompt (optional)')
                                 },
                                 {
                                   role: 'user',
-                                  content: t('export.sampleUserMessage', '人类指令') // 映射到 question 字段
+                                  content: t('export.sampleUserMessage', 'User instruction') // 映射到 question 字段
                                 },
                                 {
                                   role: 'assistant',
-                                  content: t('export.sampleAssistantMessage', '模型回答') // 映射到 cot+answer 字段
+                                  content: t('export.sampleAssistantMessage', 'Model answer') // 映射到 cot+answer 字段
                                 }
                               ]
                             }
@@ -591,7 +591,7 @@ const LocalExportTab = ({
                           null,
                           2
                         )
-                      : '{"messages": [{"role": "system", "content": "系统提示词（选填）"}, {"role": "user", "content": "人类指令"}, {"role": "assistant", "content": "模型回答"}]}\n{"messages": [{"role": "user", "content": "第二个问题"}, {"role": "assistant", "content": "第二个回答"}]}'}
+                      : '{"messages": [{"role": "system", "content": "System prompt (optional)"}, {"role": "user", "content": "User instruction"}, {"role": "assistant", "content": "Model answer"}]}\n{"messages": [{"role": "user", "content": "Second question"}, {"role": "assistant", "content": "Second answer"}]}'}
             </pre>
           </Paper>
         )}

@@ -80,7 +80,7 @@ export default function TextSplitPage({ params }) {
       setUploadedFiles(response.data);
     } catch (error) {
       console.error('Error fetching files:', error);
-      toast.error(error.message || '获取文件列表失败');
+      toast.error(error.message || 'Failed to load files');
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,7 @@ export default function TextSplitPage({ params }) {
       );
     } catch (error) {
       console.error('删除文件出错:', error);
-      toast.error(error.message || '删除文件失败');
+      toast.error(error.message || 'Failed to delete file');
     } finally {
       setLoading(false);
       setFileToDelete(null);
@@ -218,7 +218,7 @@ export default function TextSplitPage({ params }) {
             onClick={() => setFileListDialogOpen(true)}
             sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
             size="small"
-            title={t('textSplit.expandFileList') || '扩展文献列表'}
+            title={t('textSplit.expandFileList') || 'Expand file list'}
           >
             <FullscreenIcon />
           </IconButton>

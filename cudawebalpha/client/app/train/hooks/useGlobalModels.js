@@ -78,9 +78,9 @@ export function useGlobalModels() {
       });
       setGroupedByProvider(grouped);
 
-      if (tagged.length === 0) {
-        setError(t('train.noModelsAvailable', 'No trainable models available. Please add local Hugging Face models for training.'));
-      }
+      // An empty list is not an error: the page shows its own empty state
+      // with the ways to get a model.
+      setError(null);
     } catch (err) {
       console.error('Failed to fetch models:', err);
       setError(err.message || t('train.fetchModelsError', 'Failed to fetch models'));

@@ -72,7 +72,7 @@ export default function ChunkListHeader({
         taskType: 'question-generation',
         modelInfo: selectedModel,
         language: i18n.language,
-        detail: '批量生成问题任务'
+        detail: 'Batch question generation'
       });
 
       if (response.data?.code === 0) {
@@ -99,7 +99,7 @@ export default function ChunkListHeader({
         taskType: 'data-cleaning',
         modelInfo: selectedModel,
         language: i18n.language,
-        detail: '批量数据清洗任务'
+        detail: 'Batch data cleaning'
       });
 
       if (response.data?.code === 0) {

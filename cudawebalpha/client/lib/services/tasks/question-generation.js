@@ -22,7 +22,7 @@ export async function processQuestionGenerationTask(task) {
     try {
       modelInfo = JSON.parse(task.modelInfo);
     } catch (error) {
-      throw new Error(`模型信息解析失败: ${error.message}`);
+      throw new Error(`Failed to parse model info: ${error.message}`);
     }
 
     // 获取项目配置；Local HF (CUDA) 使用单 worker，强制并发 1
@@ -50,12 +50,12 @@ export async function processQuestionGenerationTask(task) {
     const chunksWithoutQuestions = chunks.filter(chunk => chunk.Questions.length === 0);
 
     if (chunksWithoutQuestions.length === 0) {
-      console.log(`项目 ${task.projectId} 没有需要生成问题的文本块`);
+      console.log(`Project ${task.projectId} has no chunks that need questions`);
       await updateTask(task.id, {
         status: 1,
         completedCount: 0,
         totalCount: 0,
-        note: '没有需要生成问题的文本块'
+        note: 'No chunks need questions'
       });
       return;
     }
@@ -64,7 +64,7 @@ export async function processQuestionGenerationTask(task) {
     const totalCount = chunksWithoutQuestions.length;
     await updateTask(task.id, {
       totalCount,
-      detail: `待处理文本块数量: ${totalCount}`
+      detail: `Chunks to process: ${totalCount}`
     });
 
     // 2. 批量处理每个文本块
@@ -97,7 +97,7 @@ export async function processQuestionGenerationTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成问题: ${totalQuestions}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, questions generated: ${totalQuestions}`
         });
 
         return { success: true, chunkId: chunk.id, total: data.total || 0 };
@@ -108,7 +108,7 @@ export async function processQuestionGenerationTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成问题: ${totalQuestions}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, questions generated: ${totalQuestions}`
         });
 
         return { success: false, chunkId: chunk.id, error: error.message };
@@ -136,8 +136,8 @@ export async function processQuestionGenerationTask(task) {
     console.error(`问题生成任务处理失败: ${task.id}`, error);
     await updateTask(task.id, {
       status: 2,
-      detail: `处理失败: ${error.message}`,
-      note: `处理失败: ${error.message}`
+      detail: `Failed: ${error.message}`,
+      note: `Failed: ${error.message}`
     });
   }
 }

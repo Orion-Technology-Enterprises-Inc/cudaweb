@@ -174,7 +174,7 @@ export function useAnnotation(projectId, onSuccess, onFindNextImage) {
       });
 
       if (response.data.success) {
-        toast.success(t('images.annotationSuccess', { defaultValue: '标注保存成功' }));
+        toast.success(t('images.annotationSuccess', { defaultValue: '标注Saved' }));
 
         // 触发刷新回调
         if (onSuccess) {

@@ -45,7 +45,7 @@ export async function GET(request, { params }) {
     const { searchParams } = new URL(request.url);
     // 验证项目ID
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
     const page = parseInt(searchParams.get('page')) || 1;
     const size = parseInt(searchParams.get('size')) || 10;
@@ -101,7 +101,7 @@ export async function GET(request, { params }) {
     console.error('获取数据集失败:', String(error));
     return NextResponse.json(
       {
-        error: error.message || '获取数据集失败'
+        error: error.message || 'Failed to load datasets'
       },
       { status: 500 }
     );

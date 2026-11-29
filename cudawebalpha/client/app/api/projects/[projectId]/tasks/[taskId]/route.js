@@ -11,7 +11,7 @@ export async function GET(request, { params }) {
       return NextResponse.json(
         {
           code: 400,
-          error: '缺少必要参数'
+          error: 'Missing required parameters'
         },
         { status: 400 }
       );
@@ -29,7 +29,7 @@ export async function GET(request, { params }) {
       return NextResponse.json(
         {
           code: 404,
-          error: '任务不存在'
+          error: 'Task not found'
         },
         { status: 404 }
       );
@@ -38,14 +38,14 @@ export async function GET(request, { params }) {
     return NextResponse.json({
       code: 0,
       data: task,
-      message: '获取任务详情成功'
+      message: 'Task details loaded'
     });
   } catch (error) {
     console.error('获取任务详情失败:', String(error));
     return NextResponse.json(
       {
         code: 500,
-        error: '获取任务详情失败',
+        error: 'Failed to load task details',
         message: error.message
       },
       { status: 500 }
@@ -64,7 +64,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json(
         {
           code: 400,
-          error: '缺少必要参数'
+          error: 'Missing required parameters'
         },
         { status: 400 }
       );
@@ -114,7 +114,7 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({
       code: 0,
       data: updatedTask,
-      message: '更新任务状态成功'
+      message: 'Task status updated'
     });
   } catch (error) {
     // #region agent log
@@ -123,7 +123,7 @@ export async function PATCH(request, { params }) {
     return NextResponse.json(
       {
         code: 500,
-        error: '更新任务状态失败',
+        error: 'Failed to update task status',
         message: error.message
       },
       { status: 500 }
@@ -141,7 +141,7 @@ export async function DELETE(request, { params }) {
       return NextResponse.json(
         {
           code: 400,
-          error: '缺少必要参数'
+          error: 'Missing required parameters'
         },
         { status: 400 }
       );
@@ -157,14 +157,14 @@ export async function DELETE(request, { params }) {
 
     return NextResponse.json({
       code: 0,
-      message: '删除任务成功'
+      message: 'Task deleted'
     });
   } catch (error) {
     console.error('删除任务失败:', String(error));
     return NextResponse.json(
       {
         code: 500,
-        error: '删除任务失败',
+        error: 'Failed to delete task',
         message: error.message
       },
       { status: 500 }

@@ -4,13 +4,17 @@
 
 import { alpha } from '@mui/material/styles';
 
+const lightShellBg = theme => theme.palette.background.subtle || theme.palette.background.default;
+const hoverOverlay = theme => alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.04);
+const softOverlay = theme => alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.05 : 0.04);
+const brandOverlay = (theme, opacity) => alpha(theme.palette.primary.main, opacity);
+
 // Drawer Paper styles - clean solid background, no border radius
 export const getDrawerPaperStyles = (theme, expanded) => ({
   width: expanded ? 240 : 64,
   // The paper is a flex item, so `width` alone loses to its automatic
-  // min-content size: the nav labels are still in the DOM when collapsed, and
-  // they held the paper at its full 240px while the layout had already
-  // reserved only 64px for it. The paper then hung over the page content.
+  // min-content size: the nav labels stay in the DOM when collapsed and would
+  // hold the paper at 240px while the layout reserved only 64px.
   minWidth: expanded ? 240 : 64,
   maxWidth: expanded ? 240 : 64,
   flexShrink: 0,
@@ -19,7 +23,7 @@ export const getDrawerPaperStyles = (theme, expanded) => ({
   overflowY: 'hidden',
   borderRight: `1px solid ${theme.palette.divider}`,
   borderRadius: 0, // No border radius
-  bgcolor: theme.palette.mode === 'dark' ? theme.palette.background.paper : '#F5F5F5', // Light grey background like Flup
+  bgcolor: theme.palette.mode === 'dark' ? theme.palette.background.paper : lightShellBg(theme),
   boxShadow: 'none',
   transition: theme.transitions.create(['width'], {
     easing: theme.transitions.easing.easeInOut,
@@ -40,9 +44,8 @@ export const getDrawerPaperStyles = (theme, expanded) => ({
 export const sidebarContainerStyles = {
   display: 'flex',
   flexDirection: 'column',
-  // flex: 1 rather than height: 100% so the collapse button, which is a
-  // sibling in the same column, gets its own space at the bottom instead of
-  // being pushed off the paper.
+  // flex: 1 rather than height: 100% so the collapse button, a sibling in the
+  // same column, keeps its own space at the bottom.
   flex: 1,
   minHeight: 0,
   maxHeight: '100vh',
@@ -118,9 +121,6 @@ export const navListStyles = (expanded) => ({
   overflowX: 'hidden',
   px: expanded ? 1 : 0.5,
   pt: 1,
-  // The list is the only thing that scrolls; the collapse button below it is
-  // in the flow, so a small pad is enough to keep the last entry off the
-  // divider.
   pb: 1,
   minHeight: 0,
   transition: theme => theme.transitions.create('padding', {
@@ -135,10 +135,10 @@ export const navListStyles = (expanded) => ({
   },
   '&::-webkit-scrollbar-thumb': {
     borderRadius: 2,
-    bgcolor: 'rgba(0, 0, 0, 0.2)'
+    bgcolor: theme => alpha(theme.palette.text.primary, 0.2)
   },
   '&::-webkit-scrollbar-thumb:hover': {
-    bgcolor: 'rgba(0, 0, 0, 0.3)'
+    bgcolor: theme => alpha(theme.palette.text.primary, 0.3)
   }
 });
 
@@ -163,10 +163,7 @@ export const getNavItemButtonStyles = (theme, active, expanded, disabled = false
     }),
     // Active state - light green background
     ...(active && {
-      bgcolor:
-        theme.palette.mode === 'dark'
-          ? 'rgba(76, 175, 80, 0.15)' // Dark mode: darker green
-          : 'rgba(76, 175, 80, 0.1)' // Light mode: light green background
+      bgcolor: brandOverlay(theme, theme.palette.mode === 'dark' ? 0.15 : 0.1)
     }),
     // Inactive state
     ...(!active && {
@@ -175,12 +172,8 @@ export const getNavItemButtonStyles = (theme, active, expanded, disabled = false
     // Hover effect
     '&:hover:not(.Mui-disabled)': {
       bgcolor: active
-        ? theme.palette.mode === 'dark'
-          ? 'rgba(76, 175, 80, 0.2)' // Darker green on hover when active
-          : 'rgba(76, 175, 80, 0.12)' // Slightly darker green on hover
-        : theme.palette.mode === 'dark'
-        ? 'rgba(255, 255, 255, 0.05)'
-        : 'rgba(0, 0, 0, 0.04)'
+        ? brandOverlay(theme, theme.palette.mode === 'dark' ? 0.2 : 0.12)
+        : softOverlay(theme)
     },
     '&:focus-visible': {
       outline: `2px solid ${theme.palette.primary.main}`,
@@ -206,7 +199,7 @@ export const getNavItemIconStyles = (theme, active, expanded) => {
     width: expanded ? 36 : 24,
     flexShrink: 0,
     color: active
-      ? '#4CAF50' // Green for active state
+      ? theme.palette.primary.main
       : theme.palette.text.secondary,
     transition: theme.transitions.create(['color', 'min-width', 'max-width', 'width'], {
       easing: theme.transitions.easing.easeOut,
@@ -265,7 +258,7 @@ export const getToggleButtonStyles = (theme, expanded) => {
       duration: theme.transitions.duration.shorter
     }),
     '&:hover': {
-      bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)',
+      bgcolor: hoverOverlay(theme),
       color: theme.palette.text.primary
     },
     '&:focus-visible': {
@@ -285,9 +278,10 @@ export const getToggleButtonStyles = (theme, expanded) => {
 // 分组标题样式 - 简化版
 export const getGroupTitleStyles = (theme, expanded) => ({
   px: 1.5,
-  py: 1,
-  mt: 2,
-  mb: 0.5,
+  pt: 0.5,
+  pb: 0.5,
+  mt: 1.5,
+  mb: 0.25,
   fontSize: '0.6875rem',
   fontWeight: 600,
   textTransform: 'uppercase',
@@ -321,17 +315,15 @@ export const getSubmenuItemStyles = (theme, active) => ({
   mb: 0.25,
   bgcolor: active
     ? theme.palette.mode === 'dark'
-      ? 'rgba(76, 175, 80, 0.15)' // Same green as parent item
-      : 'rgba(76, 175, 80, 0.1)' // Same green as parent item
+      ? brandOverlay(theme, 0.15)
+      : brandOverlay(theme, 0.1)
     : 'transparent',
   '&:hover': {
     bgcolor: active
       ? theme.palette.mode === 'dark'
-        ? 'rgba(76, 175, 80, 0.2)' // Same hover green as parent item
-        : 'rgba(76, 175, 80, 0.12)' // Same hover green as parent item
-      : theme.palette.mode === 'dark'
-      ? 'rgba(255, 255, 255, 0.05)'
-      : 'rgba(0, 0, 0, 0.04)'
+        ? brandOverlay(theme, 0.2)
+        : brandOverlay(theme, 0.12)
+      : softOverlay(theme)
   }
 });
 
@@ -363,9 +355,7 @@ export const getKeyboardShortcutStyles = (theme, expanded) => ({
   fontFamily: '"JetBrains Mono", monospace',
   fontWeight: 400,
   color: theme.palette.text.secondary,
-  bgcolor: theme.palette.mode === 'dark'
-    ? 'rgba(255, 255, 255, 0.05)'
-    : 'rgba(0, 0, 0, 0.04)',
+  bgcolor: softOverlay(theme),
   border: `1px solid ${alpha(theme.palette.divider, 0.5)}`,
   borderRadius: 0.5,
   opacity: expanded ? 1 : 0,
@@ -388,9 +378,7 @@ export const getComingSoonBadgeStyles = (theme) => ({
   textTransform: 'uppercase',
   letterSpacing: '0.05em',
   color: theme.palette.text.secondary,
-  bgcolor: theme.palette.mode === 'dark'
-    ? 'rgba(255, 255, 255, 0.05)'
-    : 'rgba(0, 0, 0, 0.04)',
+  bgcolor: softOverlay(theme),
   border: `1px solid ${alpha(theme.palette.divider, 0.5)}`,
   borderRadius: 0.5,
   lineHeight: 1
@@ -408,11 +396,9 @@ export const getInProgressBadgeStyles = (theme) => ({
   fontWeight: 500,
   textTransform: 'uppercase',
   letterSpacing: '0.05em',
-  color: theme.palette.mode === 'dark' ? '#FFA726' : '#F57C00', // Orange color for in progress
-  bgcolor: theme.palette.mode === 'dark'
-    ? 'rgba(255, 167, 38, 0.15)' // Dark mode: darker orange background
-    : 'rgba(255, 167, 38, 0.1)', // Light mode: light orange background
-  border: `1px solid ${alpha(theme.palette.mode === 'dark' ? '#FFA726' : '#F57C00', 0.3)}`,
+  color: theme.palette.warning.main,
+  bgcolor: alpha(theme.palette.warning.main, theme.palette.mode === 'dark' ? 0.15 : 0.1),
+  border: `1px solid ${alpha(theme.palette.warning.main, 0.3)}`,
   borderRadius: 0.5,
   lineHeight: 1
 });

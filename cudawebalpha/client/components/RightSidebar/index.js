@@ -17,9 +17,11 @@ import {
   useTheme
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
+import { alpha } from '@mui/material/styles';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import ChatIcon from '@mui/icons-material/Chat';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -31,18 +33,19 @@ import ImageIcon from '@mui/icons-material/Image';
 import QuestionAnswerOutlinedIcon from '@mui/icons-material/QuestionAnswerOutlined';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import StorageIcon from '@mui/icons-material/Storage';
 import TokenOutlinedIcon from '@mui/icons-material/TokenOutlined';
 import { useTranslation } from 'react-i18next';
 
 const RIGHT_SIDEBAR_STORAGE_KEY = 'right-sidebar-expanded';
 
-// Navigation items configuration - children from the former Dataset item
+// Ordered to mirror the project pipeline:
+// Source → Questions → Datasets → Distill → Playground → Tasks → Settings.
+// Parents with children only expand on click (their getPath is intentionally null).
 const NAV_ITEMS = [
   {
     icon: DescriptionOutlinedIcon,
     label: 'Data Source',
-    getPath: projectId => (projectId ? `/projects/${projectId}/text-split` : null),
+    getPath: null,
     isActive: pathname => pathname.includes('/text-split') || pathname.includes('/images'),
     children: [
       {
@@ -55,15 +58,9 @@ const NAV_ITEMS = [
         icon: ImageIcon,
         label: 'Images',
         getPath: projectId => (projectId ? `/projects/${projectId}/images` : null),
-        isActive: pathname => pathname.includes('/images')
+        isActive: pathname => pathname.includes('/images') && !pathname.includes('/image-datasets')
       }
     ]
-  },
-  {
-    icon: TokenOutlinedIcon,
-    label: 'Distill',
-    getPath: projectId => (projectId ? `/projects/${projectId}/distill` : null),
-    isActive: pathname => pathname.includes('/distill')
   },
   {
     icon: QuestionAnswerOutlinedIcon,
@@ -74,7 +71,7 @@ const NAV_ITEMS = [
   {
     icon: DatasetOutlinedIcon,
     label: 'Datasets',
-    getPath: projectId => (projectId ? `/projects/${projectId}/datasets` : null),
+    getPath: null,
     isActive: pathname =>
       pathname.includes('/datasets') || pathname.includes('/multi-turn') || pathname.includes('/image-datasets'),
     children: [
@@ -102,31 +99,28 @@ const NAV_ITEMS = [
     ]
   },
   {
+    icon: TokenOutlinedIcon,
+    label: 'Distill',
+    getPath: projectId => (projectId ? `/projects/${projectId}/distill` : null),
+    isActive: pathname => pathname.includes('/distill')
+  },
+  {
+    icon: ScienceOutlinedIcon,
+    label: 'Playground',
+    getPath: projectId => (projectId ? `/projects/${projectId}/playground` : null),
+    isActive: pathname => pathname.includes('/playground')
+  },
+  {
+    icon: AssignmentOutlinedIcon,
+    label: 'Tasks',
+    getPath: projectId => (projectId ? `/projects/${projectId}/tasks` : null),
+    isActive: pathname => pathname.includes('/tasks')
+  },
+  {
     icon: SettingsOutlinedIcon,
-    label: 'More',
-    getPath: null,
-    isActive: pathname =>
-      pathname.includes('/settings') || pathname.includes('/playground') || pathname.includes('/datasets-sq'),
-    children: [
-      {
-        icon: SettingsOutlinedIcon,
-        label: 'Settings',
-        getPath: projectId => (projectId ? `/projects/${projectId}/settings?tab=model` : null),
-        isActive: pathname => pathname.includes('/settings')
-      },
-      {
-        icon: ScienceOutlinedIcon,
-        label: 'Playground',
-        getPath: projectId => (projectId ? `/projects/${projectId}/playground` : null),
-        isActive: pathname => pathname.includes('/playground')
-      },
-      {
-        icon: StorageIcon,
-        label: 'Dataset Square',
-        getPath: () => '/dataset-square',
-        isActive: pathname => pathname.includes('/datasets-sq') || pathname === '/dataset-square'
-      }
-    ]
+    label: 'Settings',
+    getPath: projectId => (projectId ? `/projects/${projectId}/settings?tab=model` : null),
+    isActive: pathname => pathname.includes('/settings')
   }
 ];
 
@@ -178,6 +172,9 @@ export default function RightSidebar({ currentProject }) {
     const newExpanded = !expanded;
     setExpanded(newExpanded);
     localStorage.setItem(RIGHT_SIDEBAR_STORAGE_KEY, String(newExpanded));
+    // Same-tab notice for the project layout, which reserves room for this
+    // panel ('storage' events only reach other tabs).
+    window.dispatchEvent(new CustomEvent('right-sidebar-toggle'));
   };
 
   // Toggle expanded state for items with children
@@ -324,7 +321,7 @@ export default function RightSidebar({ currentProject }) {
             componentsProps={{
               tooltip: {
                 sx: {
-                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(30, 30, 30, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+                  bgcolor: alpha(theme.palette.background.paper, 0.95),
                   backdropFilter: 'blur(8px)',
                   border: `1px solid ${theme.palette.divider}`,
                   fontSize: '0.75rem',
@@ -419,7 +416,7 @@ export default function RightSidebar({ currentProject }) {
                 ml: 'auto',
                 color: theme.palette.text.secondary,
                 '&:hover': {
-                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)'
+                  bgcolor: alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.04)
                 }
               }}
               aria-label={expanded ? t('common.collapse', 'Collapse') : t('common.expand', 'Expand')}>
@@ -447,4 +444,3 @@ export default function RightSidebar({ currentProject }) {
     </Paper>
   );
 }
-

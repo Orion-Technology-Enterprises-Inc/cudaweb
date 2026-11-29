@@ -50,9 +50,7 @@ import DatasetIcon from '@mui/icons-material/Dataset';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoIcon from '@mui/icons-material/Info';
-import Navbar from '@/components/Navbar/index';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import PsychologyIcon from '@mui/icons-material/Psychology';
 import SettingsIcon from '@mui/icons-material/Settings';
 import SystemInfoModal from '@/components/common/SystemInfoModal';
 import SystemResourcesMonitor from '@/components/training/SystemResourcesMonitor';
@@ -62,6 +60,9 @@ import { toast } from 'sonner';
 import { useGlobalModels } from './hooks/useGlobalModels';
 import { useTrainingJobs } from './hooks/useTrainingJobs';
 import { useTranslation } from 'react-i18next';
+import PageHeader from '@/components/common/PageHeader';
+import Link from 'next/link';
+import ErrorDetails from '@/components/common/ErrorDetails';
 
 export default function TrainPage() {
   const theme = useTheme();
@@ -752,29 +753,25 @@ export default function TrainPage() {
     selectedProjects.length > 0 ? datasets.filter(d => selectedProjects.includes(d.projectId)) : [];
 
   return (
-    <Box sx={{ bgcolor: theme.palette.background.default, height: '100%' }}>
-      <Navbar projects={projects} currentProject={null} />
-      <Container maxWidth="xl" sx={{ py: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-          <Typography variant="h4" sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <PsychologyIcon /> Model Training
-          </Typography>
-          <IconButton
-            onClick={() => setSystemInfoModalOpen(true)}
-            title="View System Information"
-            color="primary"
-            sx={{ ml: 'auto' }}>
-            <InfoIcon />
-          </IconButton>
-        </Box>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          Select datasets from a project or one local file (JSON/JSONL), then train.
-          <Tooltip
-            title="Data = instruction–output pairs; base model formats at training. Result is an adapter; convert to GGUF later for Ollama."
-            placement="top">
-            <InfoIcon sx={{ fontSize: 18, opacity: 0.7 }} />
-          </Tooltip>
-        </Typography>
+    <Box sx={{ bgcolor: theme.palette.background.default, minHeight: '100%' }}>
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        <PageHeader
+          description={
+            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
+              Select datasets from a project or one local file (JSON/JSONL), then train.
+              <Tooltip
+                title="Data = instruction–output pairs; base model formats at training. Result is an adapter; convert to GGUF later for Ollama."
+                placement="top">
+                <InfoIcon sx={{ fontSize: 18, opacity: 0.7 }} />
+              </Tooltip>
+            </Box>
+          }
+          actions={
+            <Button variant="outlined" startIcon={<InfoIcon />} onClick={() => setSystemInfoModalOpen(true)}>
+              System info
+            </Button>
+          }
+        />
 
         <Grid container spacing={3}>
           {/* Left Column - Configuration */}
@@ -966,14 +963,8 @@ export default function TrainPage() {
                   <Typography variant="h6" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <SettingsIcon /> Select Model
                   </Typography>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    href="/huggingface"
-                    LinkComponent="a"
-                    target="_blank"
-                    rel="noopener noreferrer">
-                    Browse Hugging Face Hub
+                  <Button size="small" variant="outlined" component={Link} href="/huggingface">
+                    Open Model Library
                   </Button>
                 </Box>
                 {modelsLoading ? (
@@ -984,11 +975,17 @@ export default function TrainPage() {
                     </Typography>
                   </Box>
                 ) : modelsError ? (
-                  <Box sx={{ py: 2 }}>
-                    <Typography variant="body2" color="error">
-                      {modelsError}
-                    </Typography>
-                  </Box>
+                  <ErrorDetails
+                    severity="error"
+                    message="The model list could not be loaded."
+                    details={modelsError}
+                    onRetry={handleRefreshModels}
+                  />
+                ) : models.length === 0 ? (
+                  <Alert severity="info">
+                    No base models on this machine yet. Download one from the Model Library, or add a model
+                    folder you already have with <strong>Add local folder</strong>.
+                  </Alert>
                 ) : (
                   <FormControl fullWidth>
                     <InputLabel>Base Model</InputLabel>
@@ -1082,7 +1079,7 @@ export default function TrainPage() {
                     onClick={handleBrowseLocalModel}
                     disabled={addingLocalModel}
                     sx={{ mt: 1 }}>
-                    {addingLocalModel ? 'Adding…' : 'Browse'}
+                    {addingLocalModel ? 'Adding…' : 'Add local folder'}
                   </Button>
                   <Button
                     size="small"
@@ -1522,24 +1519,13 @@ export default function TrainPage() {
                 )}
 
                 {jobsError ? (
-                  <Box
-                    sx={{
-                      p: 2,
-                      bgcolor: alpha(theme.palette.error.main, 0.1),
-                      border: `1px solid ${alpha(theme.palette.error.main, 0.3)}`,
-                      borderRadius: 1,
-                      mb: 2
-                    }}>
-                    <Typography variant="body2" color="error" sx={{ fontWeight: 500, mb: 0.5 }}>
-                      Failed to load training jobs
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {jobsError}
-                    </Typography>
-                    <Button size="small" onClick={() => refetchTrainingJobs(true)} sx={{ mt: 1 }} variant="outlined">
-                      Retry
-                    </Button>
-                  </Box>
+                  <ErrorDetails
+                    severity="error"
+                    sx={{ mb: 2 }}
+                    message="Training jobs could not be loaded."
+                    details={jobsError}
+                    onRetry={() => refetchTrainingJobs(true)}
+                  />
                 ) : jobsLoading ? (
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 2 }}>
                     <CircularProgress size={20} />

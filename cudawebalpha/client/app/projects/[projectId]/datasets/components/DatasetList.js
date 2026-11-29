@@ -27,6 +27,8 @@ import AssessmentIcon from '@mui/icons-material/Assessment';
 import StarIcon from '@mui/icons-material/Star';
 import { useTranslation } from 'react-i18next';
 import { getRatingConfigI18n, formatScore } from '@/components/datasets/utils/ratingUtils';
+import EmptyState from '@/components/common/EmptyState';
+import DatasetOutlinedIcon from '@mui/icons-material/DatasetOutlined';
 
 // 数据集列表组件
 const DatasetList = ({
@@ -333,10 +335,13 @@ const DatasetList = ({
             ))}
             {datasets.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                  <Typography variant="body1" color="text.secondary">
-                    {t('datasets.noData')}
-                  </Typography>
+                <TableCell colSpan={8} sx={{ borderBottom: 0 }}>
+                  <EmptyState
+                    compact
+                    icon={DatasetOutlinedIcon}
+                    title={t('datasets.emptyTitle')}
+                    description={t('datasets.emptyDescription')}
+                  />
                 </TableCell>
               </TableRow>
             )}

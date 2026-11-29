@@ -16,11 +16,11 @@ export async function POST(request, { params }) {
     const pdfFile = formData.get('file');
 
     if (!pdfFile) {
-      return NextResponse.json({ error: '请选择 PDF 文件' }, { status: 400 });
+      return NextResponse.json({ error: 'Please choose a PDF file' }, { status: 400 });
     }
 
     if (!pdfFile.name.toLowerCase().endsWith('.pdf')) {
-      return NextResponse.json({ error: '只支持 PDF 文件' }, { status: 400 });
+      return NextResponse.json({ error: 'Only PDF files are supported' }, { status: 400 });
     }
 
     const projectPath = await getProjectPath(projectId);
@@ -37,12 +37,12 @@ export async function POST(request, { params }) {
     await fs.mkdir(tempImagesDir, { recursive: true });
 
     // 3. 调用 pdf2md-js 转换 PDF 为图片
-    console.log('开始转换 PDF 为图片...');
+    console.log('Converting PDF to images...');
     const imagePaths = await savePdfAsImages(tempPdfPath, tempImagesDir, 3);
     console.log('PDF 转换完成，生成图片数量:', imagePaths.length);
 
     if (!imagePaths || imagePaths.length === 0) {
-      throw new Error('PDF 转换失败，未生成图片');
+      throw new Error('PDF conversion failed: no images were produced');
     }
 
     // 4. 直接调用服务层导入图片

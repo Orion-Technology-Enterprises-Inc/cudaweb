@@ -28,6 +28,7 @@ import { toast } from 'sonner';
 
 import { useAuth } from '@/hooks/useAuth';
 import { isOrgAdmin, roleBlurb, roleColor, roleLabel } from '@/lib/auth/roles';
+import PageHeader from '@/components/common/PageHeader';
 
 /** The renderer holds the token; every proxy call forwards it. */
 function authHeaders() {
@@ -142,10 +143,7 @@ export default function ProfilePage() {
 
   return (
     <Box sx={{ p: 3, maxWidth: 900, mx: 'auto' }}>
-      <Typography variant="h4" fontWeight={600}>Profile</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Your account details and sign-in credentials.
-      </Typography>
+      <PageHeader description="Your account details and sign-in credentials." />
 
       {loadError && (
         <Alert severity="warning" sx={{ mb: 2 }}>

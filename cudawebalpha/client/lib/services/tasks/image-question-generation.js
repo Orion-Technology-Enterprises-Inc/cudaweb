@@ -22,7 +22,7 @@ export async function processImageQuestionGenerationTask(task) {
     try {
       modelInfo = JSON.parse(task.modelInfo);
     } catch (error) {
-      throw new Error(`模型信息解析失败: ${error.message}`);
+      throw new Error(`Failed to parse model info: ${error.message}`);
     }
 
     // 解析任务备注，获取问题数量配置
@@ -38,7 +38,7 @@ export async function processImageQuestionGenerationTask(task) {
       }
     }
 
-    console.log(`每张图片将生成 ${questionCount} 个问题`);
+    console.log(`${questionCount} questions per image`);
 
     // 获取项目配置；Local HF (CUDA) 单 worker，强制并发 1
     const taskConfig = await getTaskConfig(task.projectId);
@@ -70,12 +70,12 @@ export async function processImageQuestionGenerationTask(task) {
     const imagesWithoutQuestions = allImages.filter(image => !imageIdsWithQuestions.has(image.id));
 
     if (imagesWithoutQuestions.length === 0) {
-      console.log(`项目 ${task.projectId} 没有需要生成问题的图片`);
+      console.log(`Project ${task.projectId} has no images that need questions`);
       await updateTask(task.id, {
         status: 1,
         completedCount: 0,
         totalCount: 0,
-        note: '没有需要生成问题的图片'
+        note: 'No images need questions'
       });
       return;
     }
@@ -84,7 +84,7 @@ export async function processImageQuestionGenerationTask(task) {
     const totalCount = imagesWithoutQuestions.length;
     await updateTask(task.id, {
       totalCount,
-      detail: `待处理图片数量: ${totalCount}`
+      detail: `Images to process: ${totalCount}`
     });
 
     // 3. 批量处理每个图片
@@ -117,7 +117,7 @@ export async function processImageQuestionGenerationTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成问题: ${totalQuestions}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, questions generated: ${totalQuestions}`
         });
 
         return { success: true, imageId: image.id, imageName: image.imageName, total: data.total || 0 };
@@ -128,7 +128,7 @@ export async function processImageQuestionGenerationTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成问题: ${totalQuestions}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, questions generated: ${totalQuestions}`
         });
 
         return { success: false, imageId: image.id, imageName: image.imageName, error: error.message };
@@ -156,8 +156,8 @@ export async function processImageQuestionGenerationTask(task) {
     console.error(`图片问题生成任务处理失败: ${task.id}`, error);
     await updateTask(task.id, {
       status: 2,
-      detail: `处理失败: ${error.message}`,
-      note: `处理失败: ${error.message}`
+      detail: `Failed: ${error.message}`,
+      note: `Failed: ${error.message}`
     });
   }
 }

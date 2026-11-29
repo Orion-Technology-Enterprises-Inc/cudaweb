@@ -11,8 +11,6 @@ import {
   CardContent,
   Slider,
   InputAdornment,
-  Alert,
-  Snackbar,
   FormControl,
   Select,
   InputLabel,
@@ -24,10 +22,15 @@ import { useTranslation } from 'react-i18next';
 
 import SaveIcon from '@mui/icons-material/Save';
 import useTaskSettings from '@/hooks/useTaskSettings';
+import { toast } from 'sonner';
 
 export default function TaskSettings({ projectId }) {
   const { t } = useTranslation();
-  const { taskSettings, setTaskSettings, loading, error, success, setSuccess } = useTaskSettings(projectId);
+  const { taskSettings, setTaskSettings, loading, error } = useTaskSettings(projectId);
+
+  useEffect(() => {
+    if (error) toast.error(error);
+  }, [error]);
 
   // 确保 multiTurnRounds 有正确的初始值
   useEffect(() => {
@@ -87,16 +90,11 @@ export default function TaskSettings({ projectId }) {
         throw new Error(t('settings.saveTasksFailed'));
       }
 
-      setSuccess(true);
+      toast.success(t('settings.saveSuccess'));
     } catch (error) {
-      console.error('保存任务配置出错:', error);
-      //setError(error.message);
+      console.error('Failed to save task settings:', error);
+      toast.error(error.message || t('settings.saveFailed', 'Failed to save settings'));
     }
-  };
-
-  const handleCloseSnackbar = () => {
-    setSuccess(false);
-    //setError(null);
   };
 
   if (loading) {
@@ -532,26 +530,6 @@ export default function TaskSettings({ projectId }) {
           </Grid>
         </CardContent>
       </Card>
-      <Snackbar
-        open={success}
-        autoHideDuration={2000}
-        onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert onClose={handleCloseSnackbar} severity="success" sx={{ width: '100%' }}>
-          {t('settings.saveSuccess')}
-        </Alert>
-      </Snackbar>
-      <Snackbar
-        open={!!error}
-        autoHideDuration={2000}
-        onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert onClose={handleCloseSnackbar} severity="error" sx={{ width: '100%' }}>
-          {error}
-        </Alert>
-      </Snackbar>
       {/* 吸底保存按钮 */}
       <Box
         sx={{

@@ -24,7 +24,7 @@ export async function processAnswerGenerationTask(task) {
     try {
       modelInfo = JSON.parse(task.modelInfo);
     } catch (error) {
-      throw new Error(`模型信息解析失败: ${error.message}`);
+      throw new Error(`Failed to parse model info: ${error.message}`);
     }
 
     // 从任务对象直接获取项目 ID
@@ -44,7 +44,7 @@ export async function processAnswerGenerationTask(task) {
     if (questionsWithoutAnswers.length === 0) {
       await updateTask(task.id, {
         status: 1, // 1 表示完成
-        detail: '没有需要处理的问题',
+        detail: 'No questions to process',
         note: '',
         endTime: new Date()
       });
@@ -60,7 +60,7 @@ export async function processAnswerGenerationTask(task) {
     const totalCount = questionsWithoutAnswers.length;
     await updateTask(task.id, {
       totalCount,
-      detail: `待处理问题数量: ${totalCount}`,
+      detail: `Questions to process: ${totalCount}`,
       note: ''
     });
 
@@ -92,7 +92,7 @@ export async function processAnswerGenerationTask(task) {
         totalDatasets++;
 
         // 更新任务进度
-        const progressNote = `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成数据集: ${totalDatasets}`;
+        const progressNote = `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, datasets generated: ${totalDatasets}`;
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
           detail: progressNote,
@@ -105,7 +105,7 @@ export async function processAnswerGenerationTask(task) {
         errorCount++;
 
         // 更新任务进度
-        const progressNote = `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成数据集: ${totalDatasets}`;
+        const progressNote = `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, datasets generated: ${totalDatasets}`;
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
           detail: progressNote,
@@ -138,8 +138,8 @@ export async function processAnswerGenerationTask(task) {
     console.error('处理答案生成任务出错:', error);
     await updateTask(task.id, {
       status: 2, // 2 表示失败
-      detail: `处理失败: ${error.message}`,
-      note: `处理失败: ${error.message}`,
+      detail: `Failed: ${error.message}`,
+      note: `Failed: ${error.message}`,
       endTime: new Date()
     });
   }

@@ -21,6 +21,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { toast } from 'sonner';
 
 export default function ProjectCard({ project, onDeleteClick }) {
   const { t } = useTranslation();
@@ -50,7 +51,7 @@ export default function ProjectCard({ project, onDeleteClick }) {
       }
     } catch (error) {
       console.error('打开目录错误:', error);
-      alert(error.message);
+      toast.error(error.message);
     } finally {
       setProcessingId(false);
     }

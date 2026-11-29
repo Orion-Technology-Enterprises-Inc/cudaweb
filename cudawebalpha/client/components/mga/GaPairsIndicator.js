@@ -26,7 +26,7 @@ import { useTranslation } from 'react-i18next';
  * @param {string} props.fileId - File ID
  * @param {string} props.fileName - File name for display
  */
-export default function GaPairsIndicator({ projectId, fileId, fileName = '未命名文件' }) {
+export default function GaPairsIndicator({ projectId, fileId, fileName = 'Untitled file' }) {
   const { t } = useTranslation();
   const [gaPairs, setGaPairs] = useState([]);
   const [loading, setLoading] = useState(false);

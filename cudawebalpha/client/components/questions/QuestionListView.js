@@ -23,6 +23,8 @@ import { useGenerateDataset } from '@/hooks/useGenerateDataset';
 import { toast } from 'sonner';
 import { useAtomValue } from 'jotai';
 import { selectedModelInfoAtom } from '@/lib/store';
+import EmptyState from '@/components/common/EmptyState';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 
 export default function QuestionListView({
   questions = [],
@@ -93,7 +95,7 @@ export default function QuestionListView({
       // 首先检查项目是否配置了多轮对话设置
       const configResponse = await fetch(`/api/projects/${projectId}/tasks`);
       if (!configResponse.ok) {
-        throw new Error(t('questions.fetchConfigFailed', '获取项目配置失败'));
+        throw new Error(t('questions.fetchConfigFailed', 'Failed to load project configuration'));
       }
 
       const config = await configResponse.json();
@@ -190,6 +192,14 @@ export default function QuestionListView({
         </Box>
 
         <Divider />
+
+        {questions.length === 0 && (
+          <EmptyState
+            icon={HelpOutlineIcon}
+            title={t('questions.emptyTitle')}
+            description={t('questions.emptyDescription')}
+          />
+        )}
 
         {questions.map((question, index) => {
           const isSelected = isQuestionSelected(question.id);

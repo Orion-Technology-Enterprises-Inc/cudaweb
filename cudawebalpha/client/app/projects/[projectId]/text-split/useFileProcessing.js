@@ -79,7 +79,7 @@ export default function useFileProcessing(projectId) {
           // text this end serialized, not whatever happened to be in storage.
           modelInfo: JSON.stringify(selectedModel),
           language: currentLanguage,
-          detail: '文件处理任务',
+          detail: 'File processing task',
           note: {
             vsionModel,
             projectId,

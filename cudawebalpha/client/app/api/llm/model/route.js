@@ -7,7 +7,7 @@ export async function GET(request) {
     const searchParams = request.nextUrl.searchParams;
     let providerId = searchParams.get('providerId');
     if (!providerId) {
-      return NextResponse.json({ error: '参数错误' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid parameters' }, { status: 400 });
     }
     const models = await getLlmModelsByProviderId(providerId);
     if (!models) {

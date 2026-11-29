@@ -10,7 +10,7 @@ export async function GET(request, { params }) {
 
     // 验证项目ID
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
     const tags = await getUsedCustomTags(projectId);
@@ -20,7 +20,7 @@ export async function GET(request, { params }) {
     console.error('获取自定义标签失败:', String(error));
     return NextResponse.json(
       {
-        error: error.message || '获取自定义标签失败'
+        error: error.message || 'Failed to load custom tags'
       },
       { status: 500 }
     );

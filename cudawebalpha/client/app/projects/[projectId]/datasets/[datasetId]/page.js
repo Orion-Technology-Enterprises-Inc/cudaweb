@@ -1,6 +1,6 @@
 'use client';
 
-import { Container, Box, Typography, Alert, Snackbar, Paper } from '@mui/material';
+import { Container, Box, Typography, Alert, Paper } from '@mui/material';
 import { useEffect } from 'react';
 import ChunkViewDialog from '@/components/text-split/ChunkViewDialog';
 import DatasetHeader from '@/components/datasets/DatasetHeader';
@@ -28,7 +28,6 @@ export default function DatasetDetailsPage({ params }) {
     answerValue,
     cotValue,
     questionValue,
-    snackbar,
     confirming,
     unconfirming,
     optimizeDialog,
@@ -40,7 +39,6 @@ export default function DatasetDetailsPage({ params }) {
     cotTokens,
     shortcutsEnabled,
     setShortcutsEnabled,
-    setSnackbar,
     setAnswerValue,
     setCotValue,
     setQuestionValue,
@@ -176,21 +174,6 @@ export default function DatasetDetailsPage({ params }) {
         </Box>
       </Box>
 
-      {/* 消息提示 */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={2000}
-        onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
 
       {/* AI优化对话框 */}
       <OptimizeDialog open={optimizeDialog.open} onClose={handleCloseOptimizeDialog} onConfirm={handleOptimize} />

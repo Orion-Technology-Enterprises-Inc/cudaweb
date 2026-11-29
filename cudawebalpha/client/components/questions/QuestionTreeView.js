@@ -377,7 +377,7 @@ export default function QuestionTreeView({
                 <Chip
                   label={t('datasets.questionCount', { count: uncategorizedQuestions.length })}
                   size="small"
-                  sx={{ ml: 1, height: 20, fontSize: '0.7rem', color: '#fff', backgroundColor: '#333' }}
+                  sx={{ ml: 1, height: 20, fontSize: '0.7rem', color: 'text.secondary', bgcolor: 'action.selected' }}
                 />
               </Box>
             }
@@ -551,7 +551,7 @@ const TagItem = memo(({ tag, level, isExpanded, totalQuestions, onToggle, t }) =
                 size="small"
                 color={level === 0 ? 'default' : 'primary'}
                 variant={level === 0 ? 'default' : 'outlined'}
-                sx={{ ml: 1, height: 20, fontSize: '0.7rem', color: '#fff', backgroundColor: '#333' }}
+                sx={{ ml: 1, height: 20, fontSize: '0.7rem', color: 'text.secondary', bgcolor: 'action.selected' }}
               />
             )}
           </Box>

@@ -60,7 +60,7 @@ export default function ChatHeader({
 
         {/* Active Status */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-          <FiberManualRecordIcon sx={{ fontSize: 8, color: '#4caf50' }} />
+          <FiberManualRecordIcon sx={{ fontSize: 8, color: 'success.main' }} />
           <Typography variant="caption" color="success.main" sx={{ fontWeight: 500 }}>
             Active
           </Typography>

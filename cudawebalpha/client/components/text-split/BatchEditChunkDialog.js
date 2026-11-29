@@ -18,6 +18,7 @@ import {
   Alert,
   CircularProgress
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -147,13 +148,17 @@ export default function BatchEditChunksDialog({
               >
                 {position === 'start' ? (
                   <>
-                    <span style={{ backgroundColor: '#e3f2fd', padding: '2px 4px' }}>{content}</span>
-                    {'\n\n[原始文本块内容...]'}
+                    <Box component="span" sx={{ bgcolor: theme => alpha(theme.palette.primary.main, 0.16), px: 0.5, py: 0.25 }}>
+                      {content}
+                    </Box>
+                    {'\n\n[original chunk content...]'}
                   </>
                 ) : (
                   <>
-                    {'[原始文本块内容...]\n\n'}
-                    <span style={{ backgroundColor: '#e3f2fd', padding: '2px 4px' }}>{content}</span>
+                    {'[original chunk content...]\n\n'}
+                    <Box component="span" sx={{ bgcolor: theme => alpha(theme.palette.primary.main, 0.16), px: 0.5, py: 0.25 }}>
+                      {content}
+                    </Box>
                   </>
                 )}
               </Box>

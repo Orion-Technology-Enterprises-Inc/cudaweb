@@ -39,7 +39,7 @@ export default function DatasetMetadata({ currentDataset, onViewChunk }) {
                 );
 
                 if (!response.ok) {
-                  throw new Error(`获取文本块失败: ${response.statusText}`);
+                  throw new Error(`Failed to load text chunk: ${response.statusText}`);
                 }
 
                 const chunkData = await response.json();
@@ -54,7 +54,7 @@ export default function DatasetMetadata({ currentDataset, onViewChunk }) {
                 // 即使API请求失败，也尝试调用查看方法
                 onViewChunk({
                   name: currentDataset.chunkName,
-                  content: '内容加载失败，请重试'
+                  content: 'Could not load content. Please try again.'
                 });
               }
             }}

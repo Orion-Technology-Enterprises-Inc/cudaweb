@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import axios from 'axios';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 export default function useImageDatasetDetails(projectId, datasetId) {
   const router = useRouter();
@@ -140,15 +141,15 @@ export default function useImageDatasetDetails(projectId, datasetId) {
 
   // 删除数据集
   const handleDelete = useCallback(async () => {
-    if (confirm(t('imageDatasets.deleteConfirm', '确定要删除这个数据集吗？'))) {
+    if ((await confirmAction(t('imageDatasets.deleteConfirm', 'Delete this dataset?'), { title: 'Delete?', destructive: true }))) {
       try {
         await axios.delete(`/api/projects/${projectId}/image-datasets/${datasetId}`);
-        toast.success(t('imageDatasets.deleteSuccess', '删除成功'));
+        toast.success(t('imageDatasets.deleteSuccess', 'Deleted'));
         // 导航到下一条，传递 datasetId 以便 handleNavigate 知道是删除场景
         await handleNavigate('next', datasetId);
       } catch (error) {
         console.error('Failed to delete dataset:', error);
-        toast.error(t('imageDatasets.deleteFailed', '删除失败'));
+        toast.error(t('imageDatasets.deleteFailed', 'Delete failed'));
       }
     }
   }, [projectId, datasetId, handleNavigate, t]);

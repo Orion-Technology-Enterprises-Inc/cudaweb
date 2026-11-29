@@ -32,7 +32,7 @@ export async function recoverPendingTasks() {
     });
 
     if (pendingTasks.length === 0) {
-      console.log('没有需要恢复的任务');
+      console.log('No tasks to resume');
       initialized = true;
       return;
     }

@@ -20,6 +20,7 @@ import {
   useMediaQuery,
   useTheme
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import React, { useEffect, useMemo, useState } from 'react';
 
 import CheckBoxIcon from '@mui/icons-material/CheckBox';
@@ -28,6 +29,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
+import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import Link from 'next/link';
 import MenuIcon from '@mui/icons-material/Menu';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
@@ -137,8 +139,15 @@ export default function ModelSidebar({
     if (!m.modelName) return false;
     const provider = m.providerId?.toLowerCase();
     if (provider === 'localhf') return true;
+    // Served by a paired machine through NVIDIA PAIR (see /api/pair/models).
+    if (provider === 'pair' || provider === 'pair-relay') return !!m.endpoint;
     return provider === 'ollama' && !!m.endpoint;
   });
+
+  const isPairModel = model => {
+    const provider = model.providerId?.toLowerCase();
+    return provider === 'pair' || provider === 'pair-relay';
+  };
 
   // Filter models by search query
   const filteredModels = useMemo(() => {
@@ -152,10 +161,14 @@ export default function ModelSidebar({
   }, [runnableModels, searchValue]);
 
   // Group models by loaded status
-  const { loaded, notLoaded } = useMemo(() => {
-    const groups = { loaded: [], notLoaded: [] };
+  const { loaded, notLoaded, pair: pairModels } = useMemo(() => {
+    const groups = { loaded: [], notLoaded: [], pair: [] };
     filteredModels.forEach(model => {
-      if (isModelLoaded(model.id)) {
+      // A PAIR model runs on the machine that offers it: there is nothing to
+      // load or unload here, so it gets its own section instead.
+      if (isPairModel(model)) {
+        groups.pair.push(model);
+      } else if (isModelLoaded(model.id)) {
         groups.loaded.push(model);
       } else {
         groups.notLoaded.push(model);
@@ -249,11 +262,13 @@ export default function ModelSidebar({
       <Box sx={{ p: 2, borderBottom: `1px solid ${theme.palette.divider}` }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
-              Trained Models
+            <Typography
+              component="h2"
+              sx={{ fontSize: '0.6875rem', fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'text.secondary' }}>
+              Models
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Manage and test your fine-tuned models
+              Pick a model to chat with it
             </Typography>
           </Box>
           {((isDrawer || !collapsed) && onRefresh) ? (
@@ -352,7 +367,7 @@ export default function ModelSidebar({
         {/* LOADED & READY Section */}
         {!loadingModels && loaded.length > 0 && (
           <>
-            <Box sx={{ px: 2, py: 1, bgcolor: theme.palette.mode === 'dark' ? 'rgba(76, 175, 80, 0.1)' : 'rgba(76, 175, 80, 0.08)' }}>
+            <Box sx={{ px: 2, py: 1, bgcolor: theme.palette.mode === 'dark' ? alpha(theme.palette.primary.main, 0.1) : alpha(theme.palette.primary.main, 0.08) }}>
               <Typography variant="caption" fontWeight={700} color="success.main" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 LOADED & READY ({loaded.length})
               </Typography>
@@ -370,12 +385,12 @@ export default function ModelSidebar({
                         py: 1.5,
                         px: 2,
                         bgcolor: selected 
-                          ? (theme.palette.mode === 'dark' ? 'rgba(25, 118, 210, 0.2)' : 'rgba(25, 118, 210, 0.1)')
+                          ? (theme.palette.mode === 'dark' ? alpha(theme.palette.primary.main, 0.2) : alpha(theme.palette.primary.main, 0.1))
                           : 'transparent',
                         borderLeft: selected ? `3px solid ${theme.palette.primary.main}` : '3px solid transparent',
                         '&:hover': {
                           bgcolor: selected 
-                            ? (theme.palette.mode === 'dark' ? 'rgba(25, 118, 210, 0.25)' : 'rgba(25, 118, 210, 0.15)')
+                            ? (theme.palette.mode === 'dark' ? alpha(theme.palette.primary.main, 0.25) : alpha(theme.palette.primary.main, 0.15))
                             : (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)')
                         }
                       }}
@@ -418,7 +433,7 @@ export default function ModelSidebar({
                         }
                       />
                       {selected && (
-                        <FiberManualRecordIcon sx={{ fontSize: 8, color: '#4caf50', ml: 1, flexShrink: 0 }} />
+                        <FiberManualRecordIcon sx={{ fontSize: 8, color: 'success.main', ml: 1, flexShrink: 0 }} />
                       )}
                       {isUnloading ? (
                         <Tooltip title="Unloading model...">
@@ -453,8 +468,8 @@ export default function ModelSidebar({
                               '&:hover': {
                                 opacity: 1,
                                 bgcolor: theme.palette.mode === 'dark' 
-                                  ? 'rgba(244, 67, 54, 0.1)' 
-                                  : 'rgba(244, 67, 54, 0.08)'
+                                  ? alpha(theme.palette.error.main, 0.1) 
+                                  : alpha(theme.palette.error.main, 0.08)
                               }
                             }}
                           >
@@ -598,6 +613,63 @@ export default function ModelSidebar({
                           </Button>
                         </Tooltip>
                       )}
+                    </ListItemButton>
+                  </ListItem>
+                );
+              })}
+            </List>
+          </>
+        )}
+
+        {/* NVIDIA PAIR Section: models served by paired machines (e.g. alphaweb) */}
+        {!loadingModels && pairModels.length > 0 && (
+          <>
+            <Box sx={{ px: 2, py: 1, bgcolor: alpha(theme.palette.info.main, theme.palette.mode === 'dark' ? 0.12 : 0.08) }}>
+              <Typography variant="caption" fontWeight={700} color="info.main" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                NVIDIA PAIR ({pairModels.length})
+              </Typography>
+            </Box>
+            <List dense disablePadding>
+              {pairModels.map(model => {
+                const selected = isSelected(model.id);
+                const where = model.machine ? `on ${model.machine}` : 'via PAIR router';
+                return (
+                  <ListItem key={model.id} disablePadding>
+                    <ListItemButton
+                      onClick={() => handleSelectModel(model.id)}
+                      sx={{
+                        py: 1.5,
+                        px: 2,
+                        bgcolor: selected ? alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.2 : 0.1) : 'transparent',
+                        borderLeft: selected ? `3px solid ${theme.palette.primary.main}` : '3px solid transparent',
+                        '&:hover': { bgcolor: selected ? alpha(theme.palette.primary.main, 0.15) : 'action.hover' }
+                      }}>
+                      <ListItemIcon sx={{ minWidth: 32 }}>
+                        {selected ? (
+                          <CheckBoxIcon color="primary" sx={{ fontSize: 20 }} />
+                        ) : (
+                          <CheckBoxOutlineBlankIcon sx={{ fontSize: 20, color: 'text.secondary' }} />
+                        )}
+                      </ListItemIcon>
+                      <ListItemText
+                        sx={{ minWidth: 0, pr: 1, my: 0 }}
+                        primary={
+                          <Typography
+                            noWrap
+                            variant="body2"
+                            sx={{ fontWeight: selected ? 600 : 400, fontSize: '0.875rem', color: selected ? 'primary.main' : 'text.primary' }}>
+                            {model.modelName || model.modelId}
+                          </Typography>
+                        }
+                        secondary={
+                          <Typography noWrap component="span" variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: '0.75rem' }}>
+                            {model.providerId === 'pair-relay' ? `${where} (other network)` : where}
+                          </Typography>
+                        }
+                      />
+                      <Tooltip title="Served by a paired machine through NVIDIA PAIR" arrow placement="left">
+                        <HubOutlinedIcon sx={{ fontSize: 16, color: 'info.main', ml: 1, flexShrink: 0 }} />
+                      </Tooltip>
                     </ListItemButton>
                   </ListItem>
                 );

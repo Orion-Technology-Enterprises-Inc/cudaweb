@@ -235,6 +235,13 @@ export default function TrainedModelsPage() {
         return isValidTrainedModel(configModel.id || configModel.modelId || "", trainedModels);
       }
 
+      // PAIR models are re-listed fresh on every poll (fetchPairModels), so a
+      // cached one is dropped here: otherwise a machine that left the PAIR
+      // cluster would stay in the picker forever.
+      if (configModel.fromPair) {
+        return false;
+      }
+
       // Keep non-Ollama models (they're configured models)
       if (configModel.providerId?.toLowerCase() !== "ollama") {
         return true;
@@ -322,6 +329,24 @@ export default function TrainedModelsPage() {
       return [];
     }
   }, [setLoadedOllamaModels]);
+
+  // Models offered by paired machines through NVIDIA PAIR (an alphaweb Mac's
+  // MLX models, other PCs' Ollama models). Without PAIR this is just [].
+  const fetchPairModels = useCallback(async (ollamaModels) => {
+    try {
+      const res = await fetch("/api/pair/models", { cache: "no-store" });
+      if (!res.ok) return [];
+      const { models: pairModels = [] } = await res.json();
+      // PAIR's router also lists this machine's own Ollama models; those are
+      // already in the list (with Load/Unload), so skip the duplicate.
+      const local = new Set((ollamaModels || []).map((m) => m.id.replace(/:latest$/, "")));
+      return pairModels.filter(
+        (m) => m.providerId !== "pair" || !local.has(String(m.modelId).replace(/:latest$/, ""))
+      );
+    } catch {
+      return [];
+    }
+  }, []);
 
   // Merge models and remove duplicates
   const mergeModels = useCallback((configModels, ollamaModels) => {
@@ -561,8 +586,10 @@ export default function TrainedModelsPage() {
       // Fetch Ollama models (with trainedModels available for matching)
       const ollamaModels = await fetchOllamaModels(models);
 
+      const pairModels = await fetchPairModels(ollamaModels);
+
       // Merge models
-      const allModels = mergeModels(validConfigModels, ollamaModels);
+      const allModels = mergeModels(validConfigModels, [...ollamaModels, ...pairModels]);
 
       // Update persisted models with metadata when trained models become available
       const enrichedModels = updatePersistedModelsWithMetadata(
@@ -1087,6 +1114,7 @@ export default function TrainedModelsPage() {
                     trainedModels={models}
                     loadedOllamaModels={loadedOllamaModels}
                     loadedLocalModels={loadedLocalModels}
+                    pairModelCount={availableModels.filter((m) => m.fromPair).length}
                     onSelectModel={handleQuickSelectModel}
                     onModelDeleted={handleModelDeleted}
                     isLoading={loadingModels}

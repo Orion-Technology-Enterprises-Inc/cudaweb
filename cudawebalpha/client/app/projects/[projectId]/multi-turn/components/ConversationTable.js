@@ -19,6 +19,8 @@ import {
 import { Delete as DeleteIcon, Visibility as ViewIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import RatingChip from './RatingChip';
+import EmptyState from '@/components/common/EmptyState';
+import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 
 /**
  * 对话表格组件
@@ -104,10 +106,13 @@ const ConversationTable = ({
             </TableRow>
           ) : conversations.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={8} align="center" sx={{ py: 8 }}>
-                <Typography variant="body1" color="text.secondary">
-                  {t('datasets.noConversations')}
-                </Typography>
+              <TableCell colSpan={8} sx={{ borderBottom: 0 }}>
+                <EmptyState
+                  compact
+                  icon={ForumOutlinedIcon}
+                  title={t('datasets.noConversations')}
+                  description={t('datasets.emptyConversationsDescription')}
+                />
               </TableCell>
             </TableRow>
           ) : (

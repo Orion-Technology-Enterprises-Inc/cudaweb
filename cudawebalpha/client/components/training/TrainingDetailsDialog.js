@@ -18,6 +18,7 @@ import { getStatusColor, getStatusLabel } from './TrainingJobCard';
 import { useMemo, useState } from 'react';
 
 import TrainingMetricsChart from './TrainingMetricsChart';
+import { toast } from 'sonner';
 
 /**
  * Training Details Dialog Component
@@ -184,21 +185,21 @@ export default function TrainingDetailsDialog({ open, onClose, job, metrics = []
                                 if (!result.success) {
                                   // Fallback: copy path to clipboard
                                   navigator.clipboard.writeText(ggufPath);
-                                  alert(
+                                  toast.error(
                                     `Failed to open location. Path copied to clipboard:\n${ggufPath}`
                                   );
                                 }
                               } catch (error) {
                                 // Fallback: copy path to clipboard
                                 navigator.clipboard.writeText(ggufPath);
-                                alert(
+                                toast.error(
                                   `Failed to open location. Path copied to clipboard:\n${ggufPath}`
                                 );
                               }
                             } else {
                               // Fallback: copy path to clipboard
                               navigator.clipboard.writeText(ggufPath);
-                              alert(`Path copied to clipboard:\n${ggufPath}`);
+                              toast.success(`Path copied to clipboard:\n${ggufPath}`);
                             }
                           }}
                           sx={{ alignSelf: "flex-start", mt: 0.5 }}
@@ -242,7 +243,7 @@ export default function TrainingDetailsDialog({ open, onClose, job, metrics = []
                                       if (result.success) {
                                         console.log("GGUF conversion started");
                                       } else {
-                                        alert(
+                                        toast.error(
                                           `Failed to start GGUF conversion: ${
                                             result.error || "Unknown error"
                                           }`
@@ -254,14 +255,14 @@ export default function TrainingDetailsDialog({ open, onClose, job, metrics = []
                                         "Error starting GGUF conversion:",
                                         err
                                       );
-                                      alert(
+                                      toast.error(
                                         `Error: ${
                                           err.message || "Unknown error"
                                         }`
                                       );
                                     });
                                 } else {
-                                  alert("GGUF conversion not available");
+                                  toast.error("GGUF conversion not available");
                                 }
                               }}
                               sx={{ alignSelf: "flex-start", mt: 0.5 }}

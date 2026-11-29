@@ -22,10 +22,10 @@ import {
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import { toast } from 'sonner';
 
 import { JobsPanel, WorkerCard } from '@/components/omniverse/SharedCompute';
+import PageHeader from '@/components/common/PageHeader';
 
 const POLL_MS = 3000;
 
@@ -220,19 +220,14 @@ export default function OmniversePage() {
 
   return (
     <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <ViewInArIcon fontSize="large" color="primary" />
-          <Box>
-            <Typography variant="h4" fontWeight={600}>Omniverse</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Run NVIDIA Omniverse apps - Isaac Sim, USD Composer and other Kit apps - on the GPU machine that has them,
-              and use them from any other device over your network or Tailscale.
-            </Typography>
-          </Box>
-        </Stack>
-        <Button startIcon={<RefreshIcon />} onClick={() => { load(); loadCluster(); }}>Refresh</Button>
-      </Stack>
+      <PageHeader
+        description="Run NVIDIA Omniverse apps - Isaac Sim, USD Composer and other Kit apps - on the GPU machine that has them, and use them from any other device over your network or Tailscale."
+        actions={
+          <Button variant="outlined" startIcon={<RefreshIcon />} onClick={() => { load(); loadCluster(); }}>
+            Refresh
+          </Button>
+        }
+      />
 
       {error && <Alert severity="error" sx={{ my: 2 }}>{error}</Alert>}
       {!local && !error && <LinearProgress sx={{ my: 2 }} />}

@@ -40,7 +40,7 @@ async function getProjectFileContentById(projectId, fileId) {
     // 获取文件信息
     const fileInfo = await getUploadFileInfoById(fileId);
     if (!fileInfo) {
-      throw new Error('文件不存在');
+      throw new Error('File not found');
     }
 
     // 获取项目根目录

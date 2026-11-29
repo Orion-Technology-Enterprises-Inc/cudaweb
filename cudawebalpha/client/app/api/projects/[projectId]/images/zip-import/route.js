@@ -16,11 +16,11 @@ export async function POST(request, { params }) {
     const zipFile = formData.get('file');
 
     if (!zipFile) {
-      return NextResponse.json({ error: '请选择压缩包文件' }, { status: 400 });
+      return NextResponse.json({ error: 'Please choose an archive file' }, { status: 400 });
     }
 
     if (!zipFile.name.toLowerCase().endsWith('.zip')) {
-      return NextResponse.json({ error: '只支持 ZIP 格式的压缩包' }, { status: 400 });
+      return NextResponse.json({ error: 'Only ZIP archives are supported' }, { status: 400 });
     }
 
     const projectPath = await getProjectPath(projectId);
@@ -37,7 +37,7 @@ export async function POST(request, { params }) {
     await fs.mkdir(tempExtractDir, { recursive: true });
 
     // 3. 使用 adm-zip 解压文件
-    console.log('开始解压压缩包...');
+    console.log('Extracting archive...');
     const zip = new AdmZip(tempZipPath);
     const zipEntries = zip.getEntries();
 
@@ -68,10 +68,10 @@ export async function POST(request, { params }) {
       }
     }
 
-    console.log(`压缩包解压完成，提取图片数量: ${extractedCount}`);
+    console.log(`Archive extracted: ${extractedCount} images`);
 
     if (extractedCount === 0) {
-      throw new Error('压缩包中没有找到支持的图片文件');
+      throw new Error('No supported image files were found in the archive');
     }
 
     // 4. 调用服务层导入图片

@@ -103,7 +103,7 @@ export async function deleteTag(id) {
     });
 
     if (!tag) {
-      throw new Error(`标签不存在: ${id}`);
+      throw new Error(`Tag not found: ${id}`);
     }
 
     // 2. 获取所有子标签（所有层级）

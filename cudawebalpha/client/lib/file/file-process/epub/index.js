@@ -89,7 +89,7 @@ export async function processEpub(arrayBuffer) {
     return markdownContent.trim();
   } catch (error) {
     console.error('处理 EPUB 文件时出错:', error);
-    throw new Error(`EPUB 文件处理失败: ${error.message}`);
+    throw new Error(`EPUB processing failed: ${error.message}`);
   }
 }
 

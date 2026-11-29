@@ -11,43 +11,43 @@ export const getRatingConfig = score => {
   if (score >= 4.5) {
     return {
       color: '#2e7d32', // 深绿色
-      backgroundColor: '#e8f5e8',
-      label: '优秀',
+      backgroundColor: 'rgba(46, 125, 50, 0.14)',
+      label: 'Excellent',
       variant: 'excellent'
     };
   } else if (score >= 3.5) {
     return {
       color: '#388e3c', // 绿色
-      backgroundColor: '#f1f8e9',
-      label: '良好',
+      backgroundColor: 'rgba(56, 142, 60, 0.12)',
+      label: 'Good',
       variant: 'good'
     };
   } else if (score >= 2.5) {
     return {
       color: '#f57c00', // 橙色
-      backgroundColor: '#fff3e0',
-      label: '一般',
+      backgroundColor: 'rgba(245, 124, 0, 0.14)',
+      label: 'Average',
       variant: 'average'
     };
   } else if (score >= 1.5) {
     return {
       color: '#f44336', // 红色
-      backgroundColor: '#ffebee',
-      label: '较差',
+      backgroundColor: 'rgba(244, 67, 54, 0.12)',
+      label: 'Poor',
       variant: 'poor'
     };
   } else if (score > 0) {
     return {
       color: '#d32f2f', // 深红色
-      backgroundColor: '#ffebee',
-      label: '很差',
+      backgroundColor: 'rgba(244, 67, 54, 0.12)',
+      label: 'Very poor',
       variant: 'very-poor'
     };
   } else {
     return {
-      color: '#757575', // 灰色
-      backgroundColor: '#f5f5f5',
-      label: '未评分',
+      color: 'rgba(128, 128, 128, 1)', // 灰色
+      backgroundColor: 'rgba(128, 128, 128, 0.14)',
+      label: 'Unrated',
       variant: 'unrated'
     };
   }
@@ -69,31 +69,31 @@ export const getRatingConfigI18n = (score, t) => {
   switch (baseConfig.variant) {
     case 'excellent':
       translationKey = 'datasets.ratingExcellent';
-      fallbackText = '优秀';
+      fallbackText = 'Excellent';
       break;
     case 'good':
       translationKey = 'datasets.ratingGood';
-      fallbackText = '良好';
+      fallbackText = 'Good';
       break;
     case 'average':
       translationKey = 'datasets.ratingAverage';
-      fallbackText = '一般';
+      fallbackText = 'Average';
       break;
     case 'poor':
       translationKey = 'datasets.ratingPoor';
-      fallbackText = '较差';
+      fallbackText = 'Poor';
       break;
     case 'very-poor':
       translationKey = 'datasets.ratingVeryPoor';
-      fallbackText = '很差';
+      fallbackText = 'Very poor';
       break;
     case 'unrated':
       translationKey = 'datasets.ratingUnrated';
-      fallbackText = '未评分';
+      fallbackText = 'Unrated';
       break;
     default:
       translationKey = 'datasets.ratingUnrated';
-      fallbackText = '未评分';
+      fallbackText = 'Unrated';
   }
 
   return {
@@ -126,10 +126,10 @@ export const getScoreDescription = score => {
  * 评分范围常量
  */
 export const SCORE_RANGES = {
-  EXCELLENT: { min: 4.5, max: 5.0, label: '优秀' },
-  GOOD: { min: 3.5, max: 4.4, label: '良好' },
-  AVERAGE: { min: 2.5, max: 3.4, label: '一般' },
-  POOR: { min: 1.5, max: 2.4, label: '较差' },
-  VERY_POOR: { min: 0.1, max: 1.4, label: '很差' },
-  UNRATED: { min: 0, max: 0, label: '未评分' }
+  EXCELLENT: { min: 4.5, max: 5.0, label: 'Excellent' },
+  GOOD: { min: 3.5, max: 4.4, label: 'Good' },
+  AVERAGE: { min: 2.5, max: 3.4, label: 'Average' },
+  POOR: { min: 1.5, max: 2.4, label: 'Poor' },
+  VERY_POOR: { min: 0.1, max: 1.4, label: 'Very poor' },
+  UNRATED: { min: 0, max: 0, label: 'Unrated' }
 };

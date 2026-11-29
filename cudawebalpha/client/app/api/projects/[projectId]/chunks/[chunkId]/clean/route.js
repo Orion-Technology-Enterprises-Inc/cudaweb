@@ -31,7 +31,7 @@ export async function POST(request, { params }) {
       originalLength: result.originalLength,
       cleanedLength: result.cleanedLength,
       success: result.success,
-      message: '数据清洗完成'
+      message: 'Data cleaning complete'
     });
   } catch (error) {
     logger.error('Error cleaning data:', error);

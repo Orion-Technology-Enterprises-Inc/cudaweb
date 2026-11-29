@@ -103,7 +103,7 @@ export default function ImportProgressStep({ projectId, rawData, fieldMapping, s
           });
 
           if (!response.ok) {
-            throw new Error(`批次上传失败: ${response.statusText}`);
+            throw new Error(`Batch upload failed: ${response.statusText}`);
           }
 
           const result = await response.json();
@@ -118,7 +118,7 @@ export default function ImportProgressStep({ projectId, rawData, fieldMapping, s
         } catch (error) {
           failed += batch.length;
           processed += batch.length;
-          errors.push(`批次 ${Math.floor(i / batchSize) + 1}: ${error.message}`);
+          errors.push(`Batch ${Math.floor(i / batchSize) + 1}: ${error.message}`);
         }
 
         // 更新进度
