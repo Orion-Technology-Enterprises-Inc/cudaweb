@@ -132,7 +132,7 @@ export default function FileList({
       // 获取项目中所有文件的ID
       const response = await fetch(`/api/projects/${projectId}/files?getAllIds=true`);
       if (!response.ok) {
-        throw new Error('获取文件列表失败');
+        throw new Error('Failed to load files');
       }
 
       const data = await response.json();
@@ -298,7 +298,7 @@ export default function FileList({
 
     // 检查模型配置是否完整
     if (!modelToUse.modelName || !modelToUse.endpoint) {
-      setGenError('模型配置不完整，请检查模型设置');
+      setGenError('Model configuration is incomplete. Check your model settings.');
       return;
     }
 
@@ -498,7 +498,7 @@ export default function FileList({
             {(searchTerm || searchLoading) && (
               <Typography variant="body2" color="textSecondary" sx={{ mt: 1, textAlign: 'center' }}>
                 {searchLoading
-                  ? '搜索中...'
+                  ? 'Searching...'
                   : searchTerm
                     ? t('textSplit.searchResults', {
                         count: files?.data?.length || 0,

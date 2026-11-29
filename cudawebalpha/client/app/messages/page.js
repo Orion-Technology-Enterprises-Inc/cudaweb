@@ -559,7 +559,11 @@ export default function MessagesPage() {
         sx={{ width: 300, flexShrink: 0, display: 'flex', flexDirection: 'column', borderRadius: 0 }}
       >
         <Box sx={{ p: 2, pb: 1 }}>
-          <Typography variant="h6">{t('messages.title', { defaultValue: 'Messages' })}</Typography>
+          <Typography
+            component="h2"
+            sx={{ fontSize: '0.6875rem', fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'text.secondary' }}>
+            {t('messages.conversations', { defaultValue: 'Conversations' })}
+          </Typography>
           <Typography variant="caption" color="text.secondary">
             {t('messages.subtitle', { defaultValue: 'Direct messages between machines in your organization' })}
           </Typography>
@@ -599,7 +603,7 @@ export default function MessagesPage() {
                 <Typography variant="body2" color="text.secondary">
                   {orgError
                     ? t('messages.signInToMessage', {
-                        defaultValue: 'Sign in to alphaweb to message people in your organization.'
+                        defaultValue: 'Sign in to message people in your organization.'
                       })
                     : t('messages.noConversations', {
                         defaultValue: 'No conversations yet. Members of your organization will appear here.'

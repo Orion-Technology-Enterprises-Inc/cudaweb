@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'next/navigation';
 import { useAtomValue } from 'jotai';
 import { selectedModelInfoAtom } from '@/lib/store';
-import { Box, Typography, Paper, Container, Button, CircularProgress, Alert, IconButton, Tooltip } from '@mui/material';
+import { Box, Typography, Paper, Container, Button, CircularProgress, Alert } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import DistillTreeView from '@/components/distill/DistillTreeView';
@@ -13,7 +13,6 @@ import TagGenerationDialog from '@/components/distill/TagGenerationDialog';
 import QuestionGenerationDialog from '@/components/distill/QuestionGenerationDialog';
 import AutoDistillDialog from '@/components/distill/AutoDistillDialog';
 import AutoDistillProgress from '@/components/distill/AutoDistillProgress';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { autoDistillService } from './autoDistillService';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -414,21 +413,6 @@ export default function DistillPage() {
             <Typography variant="h5" component="h1" fontWeight="bold">
               {t('distill.title')}
             </Typography>
-            <Tooltip title={t('common.help')}>
-              <IconButton
-                size="small"
-                onClick={() => {
-                  const helpUrl =
-                    i18n.language === 'en'
-                      ? 'https://docs.alphaweb.com/en/advanced/images-and-media'
-                      : 'https://docs.alphaweb.com/jin-jie-shi-yong/images-and-media';
-                  window.open(helpUrl, '_blank');
-                }}
-                sx={{ color: 'text.secondary' }}
-              >
-                <HelpOutlineIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
           </Box>
           <Box sx={{ display: 'flex', gap: 2 }}>
             <Button

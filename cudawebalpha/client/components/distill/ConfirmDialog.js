@@ -17,8 +17,8 @@ export default function ConfirmDialog({
   onClose,
   onConfirm,
   title,
-  cancelText = '取消',
-  confirmText = '确认',
+  cancelText = 'Cancel',
+  confirmText = 'Confirm',
   confirmColor = 'error'
 }) {
   return (

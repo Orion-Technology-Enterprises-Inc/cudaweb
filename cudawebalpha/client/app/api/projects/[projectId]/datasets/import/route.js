@@ -26,7 +26,7 @@ export async function POST(request, { params }) {
 
         // 验证必填字段：缺失则跳过
         if (!q || !a) {
-          errors.push(`第 ${i + 1} 条记录缺少必填字段(question/answer)，已跳过`);
+          errors.push(`Record ${i + 1} is missing required fields (question/answer); skipped`);
           skippedCount++;
           continue;
         }
@@ -90,7 +90,7 @@ export async function POST(request, { params }) {
         results.push(newDataset);
         successCount++;
       } catch (error) {
-        errors.push(`第 ${i + 1} 条记录: ${error.message}`);
+        errors.push(`Record ${i + 1}: ${error.message}`);
       }
     }
 

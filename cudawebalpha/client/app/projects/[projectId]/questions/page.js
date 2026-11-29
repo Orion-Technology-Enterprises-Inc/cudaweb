@@ -23,6 +23,7 @@ import axios from 'axios';
 import { toast } from 'sonner';
 import { useAtomValue } from 'jotai/index';
 import { selectedModelInfoAtom } from '@/lib/store';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 export default function QuestionsPage({ params }) {
   const { t } = useTranslation();
@@ -170,7 +171,7 @@ export default function QuestionsPage({ params }) {
   };
 
   const handleDeleteTemplate = async templateId => {
-    const confirmed = window.confirm(t('questions.template.deleteConfirm'));
+    const confirmed = (await confirmAction(t('questions.template.deleteConfirm'), { title: 'Delete?', destructive: true }));
     if (confirmed) {
       try {
         await deleteTemplate(templateId);

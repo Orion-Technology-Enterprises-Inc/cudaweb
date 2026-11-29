@@ -9,17 +9,17 @@ export async function POST(request, { params }) {
     const { imageName, count = 3, model, language = 'zh' } = await request.json();
 
     if (!imageName) {
-      return NextResponse.json({ error: '缺少图片名称' }, { status: 400 });
+      return NextResponse.json({ error: 'Image name is required' }, { status: 400 });
     }
 
     if (!model) {
-      return NextResponse.json({ error: '请选择一个视觉模型' }, { status: 400 });
+      return NextResponse.json({ error: 'Please select a vision model' }, { status: 400 });
     }
 
     // 获取图片信息
     const image = await getImageByName(projectId, imageName);
     if (!image) {
-      return NextResponse.json({ error: '图片不存在' }, { status: 404 });
+      return NextResponse.json({ error: 'Image not found' }, { status: 404 });
     }
 
     // 调用图片问题生成服务

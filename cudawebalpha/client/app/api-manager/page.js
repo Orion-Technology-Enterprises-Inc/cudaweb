@@ -32,6 +32,8 @@ import KeyIcon from '@mui/icons-material/Key';
 import { toast } from 'sonner';
 
 import PairPanel from '@/components/pair/PairPanel';
+import PageHeader from '@/components/common/PageHeader';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 /**
  * The one endpoint this app serves.
@@ -140,7 +142,11 @@ export default function ApiManagerPage() {
     try {
       const res = await fetch('/api/llm/providers');
       const data = await res.json();
-      setEntries(Array.isArray(data) ? data : data?.providers || []);
+      const list = Array.isArray(data) ? data : data?.providers || [];
+      // Provider rows store their URL as `apiUrl`; this page works in terms of
+      // `endpoint`. Without this the Base URL column was blank and every probe
+      // and Test call went out with no URL, so every endpoint showed as down.
+      setEntries(list.map((entry) => ({ ...entry, endpoint: entry.endpoint || entry.apiUrl || '' })));
     } catch (err) {
       toast.error(`Could not load endpoints: ${err.message}`);
     } finally {
@@ -296,7 +302,7 @@ export default function ApiManagerPage() {
   };
 
   const remove = async (entry) => {
-    if (!window.confirm(`Delete "${entry.name || entry.providerName}"?`)) return;
+    if (!(await confirmAction(`Delete "${entry.name || entry.providerName}"?`, { title: 'Delete?', destructive: true }))) return;
     try {
       const res = await fetch(`/api/llm/providers?id=${encodeURIComponent(entry.id)}`, {
         method: 'DELETE'
@@ -338,26 +344,19 @@ export default function ApiManagerPage() {
 
   return (
     <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={600}>
-            API Manager
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            OpenAI-compatible endpoints. Each entry carries its own key, base URL and port. The
-            models column shows only what each endpoint reports right now - offline servers show
-            no models.
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1}>
-          <Button startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
-            Refresh
-          </Button>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={openNew}>
-            Add endpoint
-          </Button>
-        </Stack>
-      </Stack>
+      <PageHeader
+        description="OpenAI-compatible endpoints. Each entry carries its own key, base URL and port. The models column shows only what each endpoint reports right now - offline servers show no models."
+        actions={
+          <>
+            <Button variant="outlined" startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
+              Refresh
+            </Button>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={openNew}>
+              Add endpoint
+            </Button>
+          </>
+        }
+      />
 
       <Alert severity="info" sx={{ my: 2 }}>
         Keys are stored in the local database on this machine and are never sent anywhere except

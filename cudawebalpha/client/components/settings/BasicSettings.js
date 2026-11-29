@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Typography, Box, Button, TextField, Grid, Card, CardContent, Alert, Snackbar } from '@mui/material';
+import { Typography, Box, Button, TextField, Grid, Card, CardContent } from '@mui/material';
+import { toast } from 'sonner';
 import SaveIcon from '@mui/icons-material/Save';
 import { useTranslation } from 'react-i18next';
 
@@ -13,8 +14,6 @@ export default function BasicSettings({ projectId }) {
     description: ''
   });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     async function fetchProjectInfo() {
@@ -29,8 +28,8 @@ export default function BasicSettings({ projectId }) {
         const data = await response.json();
         setProjectInfo(data);
       } catch (error) {
-        console.error('获取项目信息出错:', error);
-        setError(error.message);
+        console.error('Failed to load project info:', error);
+        toast.error(error.message);
       } finally {
         setLoading(false);
       }
@@ -66,16 +65,11 @@ export default function BasicSettings({ projectId }) {
         throw new Error(t('projects.saveFailed'));
       }
 
-      setSuccess(true);
+      toast.success(t('settings.saveSuccess'));
     } catch (error) {
-      console.error('保存项目信息出错:', error);
-      setError(error.message);
+      console.error('Failed to save project info:', error);
+      toast.error(error.message);
     }
-  };
-
-  const handleCloseSnackbar = () => {
-    setSuccess(false);
-    setError(null);
   };
 
   if (loading) {
@@ -127,27 +121,7 @@ export default function BasicSettings({ projectId }) {
         </Grid>
       </CardContent>
 
-      <Snackbar
-        open={success}
-        autoHideDuration={2000}
-        onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert onClose={handleCloseSnackbar} severity="success" sx={{ width: '100%' }}>
-          {t('settings.saveSuccess')}
-        </Alert>
-      </Snackbar>
 
-      <Snackbar
-        open={!!error}
-        autoHideDuration={2000}
-        onClose={handleCloseSnackbar}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert onClose={handleCloseSnackbar} severity="error" sx={{ width: '100%' }}>
-          {error}
-        </Alert>
-      </Snackbar>
     </Card>
   );
 }

@@ -25,7 +25,7 @@ export async function processImageDatasetGenerationTask(task) {
     try {
       modelInfo = JSON.parse(task.modelInfo);
     } catch (error) {
-      throw new Error(`模型信息解析失败: ${error.message}`);
+      throw new Error(`Failed to parse model info: ${error.message}`);
     }
 
     const projectId = task.projectId;
@@ -46,7 +46,7 @@ export async function processImageDatasetGenerationTask(task) {
         status: 1,
         completedCount: 0,
         totalCount: 0,
-        detail: '没有需要处理的图片问题',
+        detail: 'No image questions to process',
         note: '',
         endTime: new Date()
       });
@@ -62,7 +62,7 @@ export async function processImageDatasetGenerationTask(task) {
     const totalCount = imageQuestionsWithoutAnswers.length;
     await updateTask(task.id, {
       totalCount,
-      detail: `待处理图片问题数量: ${totalCount}`,
+      detail: `Image questions to process: ${totalCount}`,
       note: ''
     });
 
@@ -95,7 +95,7 @@ export async function processImageDatasetGenerationTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成数据集: ${totalDatasets}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, datasets generated: ${totalDatasets}`
         });
 
         return { success: true, questionId: question.id };
@@ -106,7 +106,7 @@ export async function processImageDatasetGenerationTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成数据集: ${totalDatasets}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, datasets generated: ${totalDatasets}`
         });
 
         return { success: false, questionId: question.id, error: error.message };
@@ -139,8 +139,8 @@ export async function processImageDatasetGenerationTask(task) {
     console.error(`图片数据集生成任务处理失败: ${task.id}`, error);
     await updateTask(task.id, {
       status: 2,
-      detail: `处理失败: ${error.message}`,
-      note: `处理失败: ${error.message}`
+      detail: `Failed: ${error.message}`,
+      note: `Failed: ${error.message}`
     });
   }
 }

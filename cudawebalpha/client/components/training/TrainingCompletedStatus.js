@@ -1,6 +1,7 @@
 'use client';
 
 import { Box, Button, Typography } from '@mui/material';
+import { toast } from 'sonner';
 
 /**
  * Completed status component for training job card
@@ -97,7 +98,7 @@ const TrainingCompletedStatus = ({
               } else {
                 // Fallback: copy path to clipboard
                 navigator.clipboard.writeText(note.ggufPath);
-                alert("GGUF path copied to clipboard");
+                toast.success("GGUF path copied to clipboard");
               }
             }}
           >
@@ -137,7 +138,7 @@ const TrainingCompletedStatus = ({
                         console.log("GGUF conversion started");
                       } else {
                         console.error("[TrainingCompletedStatus] Conversion failed:", result.error);
-                        alert(
+                        toast.error(
                           `Failed to start GGUF conversion: ${
                             result.error || "Unknown error"
                           }`
@@ -146,11 +147,11 @@ const TrainingCompletedStatus = ({
                     })
                     .catch((err) => {
                       console.error("[TrainingCompletedStatus] Error starting GGUF conversion:", err);
-                      alert(`Error: ${err.message || "Unknown error"}`);
+                      toast.error(`Error: ${err.message || "Unknown error"}`);
                     });
                 } else {
                   console.error("[TrainingCompletedStatus] GGUF conversion not available - no handler found");
-                  alert("GGUF conversion not available");
+                  toast.error("GGUF conversion not available");
                 }
               }}
             >
@@ -187,7 +188,7 @@ const TrainingCompletedStatus = ({
                       if (result.success) {
                         console.log("GGUF conversion started");
                       } else {
-                        alert(
+                        toast.error(
                           `Failed to start GGUF conversion: ${
                             result.error || "Unknown error"
                           }`
@@ -196,10 +197,10 @@ const TrainingCompletedStatus = ({
                     })
                     .catch((err) => {
                       console.error("Error starting GGUF conversion:", err);
-                      alert(`Error: ${err.message || "Unknown error"}`);
+                      toast.error(`Error: ${err.message || "Unknown error"}`);
                     });
                 } else {
-                  alert("GGUF conversion not available");
+                  toast.error("GGUF conversion not available");
                 }
               }}
             >

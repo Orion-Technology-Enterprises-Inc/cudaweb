@@ -231,7 +231,9 @@
     "generateMultiTurnDataset": "Çok Turlu Veri Seti Oluştur",
     "generateImageDataset": "Görsel S&C Veri Seti Oluştur",
     "generateMultiTurnDatasetDesc": "Sorulara dayalı çok turlu konuşma veri seti oluştur",
-    "deleteConfirm": "Bu soruyu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz."
+    "deleteConfirm": "Bu soruyu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
+    "emptyTitle": "Henüz soru yok",
+    "emptyDescription": "Metin Bölme sayfasında metin parçalarından soru oluşturun veya elle ekleyin."
   },
   "common": {
     "dataSource": "Veri Kaynağı",
@@ -300,7 +302,7 @@
     "datasets": "Veri Setleri",
     "lastUpdated": "Son Güncelleme",
     "viewDetails": "Detayları Görüntüle",
-    "createFirst": "Lütfen önce bir proje oluşturun",
+    "createFirst": "İlk projenizi oluşturun",
     "noProjects": "Proje bulunamadı",
     "notExist": "Proje mevcut değil.",
     "createProject": "Proje Oluştur",
@@ -776,7 +778,10 @@
     "notRated": "Puanlanmadı",
     "minScore": "Min Puan",
     "maxScore": "Max Puan",
-    "unconfirmed": "Onaylanmadı"
+    "unconfirmed": "Onaylanmadı",
+    "emptyTitle": "Henüz veri seti yok",
+    "emptyDescription": "Veri seti oluşturmak için sorularınıza yanıt üretin veya bir veri seti içe aktarın.",
+    "emptyConversationsDescription": "Sorular sayfasından çok turlu konuşmalar oluşturun."
   },
   "rating": {
     "veryPoor": "Çok Zayıf",
@@ -1051,7 +1056,8 @@
     "fetchFailed": "Görev listesi getirilemedi",
     "createSuccess": "Görev başarıyla oluşturuldu",
     "createFailed": "Görev oluşturulamadı",
-    "multiTurnCreateSuccess": "Çok turlu konuşma veri seti görevi başarıyla oluşturuldu"
+    "multiTurnCreateSuccess": "Çok turlu konuşma veri seti görevi başarıyla oluşturuldu",
+    "emptyDescription": "Soru ve veri seti oluşturma gibi arka plan işleri burada görünür."
   },
   "gaPairs": {
     "title": "Tür-Kitle Çiftleri Yönetimi",

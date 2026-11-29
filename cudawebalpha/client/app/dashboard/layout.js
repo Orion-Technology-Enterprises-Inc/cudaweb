@@ -7,7 +7,6 @@ export default function DashboardLayout({ children }) {
     <AppLayout
       currentProject={null}
       requireAuth={true}
-      showNavbar={true}
       projects={[]}
       sidebarWidthExpanded={260}>
       {children}

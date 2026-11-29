@@ -88,7 +88,7 @@ function generateCustomChunks(projectId, fileId, fileName, content, splitPoints)
       fileId,
       fileName,
       content: chunkContent,
-      summary: `${fileName} 自定义分块 ${i + 1}/${sortedPoints.length + 1}`,
+      summary: `${fileName} custom chunk ${i + 1}/${sortedPoints.length + 1}`,
       size: chunkContent.length
     };
 
@@ -105,7 +105,7 @@ function generateCustomChunks(projectId, fileId, fileName, content, splitPoints)
       fileId,
       fileName,
       content: lastChunkContent,
-      summary: `${fileName} 自定义分块 ${sortedPoints.length + 1}/${sortedPoints.length + 1}`,
+      summary: `${fileName} custom chunk ${sortedPoints.length + 1}/${sortedPoints.length + 1}`,
       size: lastChunkContent.length
     };
 

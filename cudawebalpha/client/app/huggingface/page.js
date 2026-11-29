@@ -51,13 +51,14 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import InfoIcon from '@mui/icons-material/Info';
 import KeyIcon from '@mui/icons-material/Key';
 import MemoryIcon from '@mui/icons-material/Memory';
-import Navbar from '@/components/Navbar/index';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import PsychologyIcon from '@mui/icons-material/Psychology';
+import PageHeader from '@/components/common/PageHeader';
 import SearchIcon from '@mui/icons-material/Search';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import { toast } from 'sonner';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 export default function HuggingFacePage() {
   const theme = useTheme();
@@ -205,11 +206,9 @@ export default function HuggingFacePage() {
   const deleteLocalModel = async (model) => {
     const id = model.modelName || model.modelId || model.path;
     const incomplete = model.isComplete === false;
-    const confirmed = window.confirm(
-      incomplete
+    const confirmed = (await confirmAction(incomplete
         ? `Remove the incomplete download "${id}"?\n\nIts files are unusable until it is downloaded again.`
-        : `Delete "${id}" from this machine?\n\nThe files are removed from disk. You can download it again later.`
-    );
+        : `Delete "${id}" from this machine?\n\nThe files are removed from disk. You can download it again later.`, { title: 'Delete model?', confirmText: 'Delete', destructive: true }));
     if (!confirmed) return;
 
     setDeletingModel(id);
@@ -427,9 +426,46 @@ export default function HuggingFacePage() {
   }, [models]);
 
   return (
-    <Box sx={{ bgcolor: theme.palette.background.default, minHeight: '100vh' }}>
-      <Navbar projects={[]} currentProject={null} />
-      <Container maxWidth="xl" sx={{ py: 4 }}>
+    <Box sx={{ bgcolor: theme.palette.background.default, minHeight: '100%' }}>
+      <Container maxWidth="xl" sx={{ py: 3 }}>
+        <PageHeader
+          description="Browse and discover models for training. Recommended: 2B-5B models for mid-range machines."
+          actions={
+            <>
+              {models.length > 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  Found {models.length} model{models.length !== 1 ? 's' : ''}
+                </Typography>
+              )}
+            
+              {/* HF Token indicator */}
+              {dmAvailable && (
+                <Tooltip title={hasToken ? `Token configured: ${maskedToken}` : 'Add HF token for gated models'}>
+                  <Chip
+                    icon={<KeyIcon sx={{ fontSize: 16 }} />}
+                    label={hasToken ? 'Token Set' : 'Add Token'}
+                    size="small"
+                    color={hasToken ? 'success' : 'default'}
+                    variant={hasToken ? 'filled' : 'outlined'}
+                    onClick={handleOpenTokenDialog}
+                    sx={{ cursor: 'pointer' }}
+                  />
+                </Tooltip>
+              )}
+            
+              {/* Active downloads indicator */}
+              {activeDownloads.length > 0 && (
+                <Chip
+                  icon={<DownloadIcon sx={{ fontSize: 16 }} />}
+                  label={`${activeDownloads.length} downloading`}
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                />
+              )}
+            </>
+          }
+        />
         {/* Web-only: direct download not available */}
         {!dmAvailable && (
           <Alert severity="info" sx={{ mb: 2 }} icon={<InfoIcon />}>
@@ -451,63 +487,6 @@ export default function HuggingFacePage() {
             {searchError}
           </Alert>
         )}
-
-        <Box sx={{ mb: 4 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-            <Box
-              sx={{
-                p: 1.5,
-                borderRadius: 2,
-                background: `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.1)} 0%, ${alpha(
-                  theme.palette.primary.main,
-                  0.05
-                )} 100%)`
-              }}>
-              <PsychologyIcon sx={{ fontSize: 32, color: theme.palette.primary.main }} />
-            </Box>
-            <Box>
-              <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
-                Hugging Face Model Browser
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Browse and discover models for training. Recommended: 2B-5B models for mid-range machines.
-              </Typography>
-            </Box>
-          </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 1, ml: 1 }}>
-            {models.length > 0 && (
-              <Typography variant="body2" color="text.secondary">
-                Found {models.length} model{models.length !== 1 ? 's' : ''}
-              </Typography>
-            )}
-            
-            {/* HF Token indicator */}
-            {dmAvailable && (
-              <Tooltip title={hasToken ? `Token configured: ${maskedToken}` : 'Add HF token for gated models'}>
-                <Chip
-                  icon={<KeyIcon sx={{ fontSize: 16 }} />}
-                  label={hasToken ? 'Token Set' : 'Add Token'}
-                  size="small"
-                  color={hasToken ? 'success' : 'default'}
-                  variant={hasToken ? 'filled' : 'outlined'}
-                  onClick={handleOpenTokenDialog}
-                  sx={{ cursor: 'pointer' }}
-                />
-              </Tooltip>
-            )}
-            
-            {/* Active downloads indicator */}
-            {activeDownloads.length > 0 && (
-              <Chip
-                icon={<DownloadIcon sx={{ fontSize: 16 }} />}
-                label={`${activeDownloads.length} downloading`}
-                size="small"
-                color="primary"
-                variant="outlined"
-              />
-            )}
-          </Box>
-        </Box>
 
         {/* Search and Filters */}
         <Paper

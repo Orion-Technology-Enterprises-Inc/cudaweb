@@ -12,47 +12,36 @@ import '@fontsource/jetbrains-mono/500.css';
 import { ThemeProvider as NextThemeProvider, useTheme } from 'next-themes';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { useEffect, useState } from 'react';
+import { DEFAULT_PALETTE_ID, PALETTE_STORAGE_KEY, getPalettePreset } from '@/lib/theme-palettes';
 
 import CssBaseline from '@mui/material/CssBaseline';
 
 // Create theme configuration
-const getTheme = mode => {
-  // Primary color - green from sidebar (#4CAF50)
-  const primaryGreen = '#4CAF50';
+const getTheme = (mode, paletteId = DEFAULT_PALETTE_ID) => {
+  const palettePreset = getPalettePreset(paletteId);
   const darkGray = '#2D2D2D';
-
-  // Data visualization colors - no blue
-  const dataVizColors = [
-    '#4CAF50', // Green
-    '#10B981', // Emerald green
-    '#F59E0B', // Amber
-    '#EC4899', // Pink
-    '#8B5CF6', // Purple
-    '#F97316' // Orange (replacing blue)
-  ];
 
   // Status colors
   const successColor = '#4CAF50'; // Green
   const warningColor = '#F59E0B'; // Amber
   const errorColor = '#EF4444'; // Red
 
-  // Gradient - green based
-  const gradientPrimary = 'linear-gradient(90deg, #4CAF50 0%, #10B981 100%)';
+  const gradientPrimary = `linear-gradient(90deg, ${palettePreset.primary.main} 0%, ${palettePreset.secondary.main} 100%)`;
 
   // 根据模式调整颜色
   return createTheme({
     palette: {
       mode,
       primary: {
-        main: primaryGreen,
-        dark: '#388E3C',
-        light: '#66BB6A',
+        main: palettePreset.primary.main,
+        dark: palettePreset.primary.dark,
+        light: palettePreset.primary.light,
         contrastText: '#FFFFFF'
       },
       secondary: {
-        main: '#10B981',
-        dark: '#059669',
-        light: '#34D399',
+        main: palettePreset.secondary.main,
+        dark: palettePreset.secondary.dark,
+        light: palettePreset.secondary.light,
         contrastText: '#FFFFFF'
       },
       error: {
@@ -81,7 +70,8 @@ const getTheme = mode => {
         disabled: mode === 'dark' ? '#4B5563' : '#9CA3AF'
       },
       divider: mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.12)',
-      dataViz: dataVizColors,
+      brand: palettePreset,
+      dataViz: palettePreset.dataViz,
       gradient: {
         primary: gradientPrimary
       }
@@ -150,6 +140,9 @@ const getTheme = mode => {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
+          ':root': {
+            '--cudaweb-gradient-primary': gradientPrimary
+          },
           body: {
             scrollbarWidth: 'thin',
             scrollbarColor: mode === 'dark' ? '#4B5563 transparent' : '#9CA3AF transparent',
@@ -204,16 +197,16 @@ const getTheme = mode => {
             }
           },
           containedPrimary: {
-            background: primaryGreen,
+            background: palettePreset.primary.main,
             '&:hover': {
-              backgroundColor: '#388E3C',
+              backgroundColor: palettePreset.primary.dark,
               boxShadow: 'none'
             }
           },
           containedSecondary: {
-            background: '#10B981',
+            background: palettePreset.secondary.main,
             '&:hover': {
-              backgroundColor: '#059669',
+              backgroundColor: palettePreset.secondary.dark,
               boxShadow: 'none'
             }
           },
@@ -237,7 +230,7 @@ const getTheme = mode => {
         styleOverrides: {
           root: {
             boxShadow: 'none',
-            background: mode === 'dark' ? '#1A1A1A' : primaryGreen
+            background: mode === 'dark' ? '#1A1A1A' : palettePreset.primary.main
           }
         }
       },
@@ -405,7 +398,32 @@ export default function ThemeRegistry({ children }) {
 
 function InnerThemeRegistry({ children }) {
   const { resolvedTheme } = useTheme();
-  const theme = getTheme(resolvedTheme === 'dark' ? 'dark' : 'light');
+  const [paletteId, setPaletteId] = useState(DEFAULT_PALETTE_ID);
+
+  useEffect(() => {
+    const readPalette = () => {
+      const nextPaletteId = localStorage.getItem(PALETTE_STORAGE_KEY) || DEFAULT_PALETTE_ID;
+      setPaletteId(getPalettePreset(nextPaletteId).id);
+    };
+
+    readPalette();
+
+    const handleStorage = event => {
+      if (!event.key || event.key === PALETTE_STORAGE_KEY) {
+        readPalette();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('cudaweb-palette-change', readPalette);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('cudaweb-palette-change', readPalette);
+    };
+  }, []);
+
+  const theme = getTheme(resolvedTheme === 'dark' ? 'dark' : 'light', paletteId);
 
   return (
     <ThemeProvider theme={theme}>

@@ -233,7 +233,14 @@
     "generateMultiTurnDataset": "Generate Multi-Turn Dataset",
     "generateImageDataset": "Generate Image Q&A Dataset",
     "generateMultiTurnDatasetDesc": "Generate multi-turn conversation dataset based on questions",
-    "deleteConfirm": "Are you sure you want to delete this question? This action cannot be undone."
+    "deleteConfirm": "Are you sure you want to delete this question? This action cannot be undone.",
+    "selectModelFirst": "Please select a model first",
+    "multiTurnNotConfigured": "Configure multi-turn settings in project settings first",
+    "generateMultiTurnFailed": "Failed to generate multi-turn dataset",
+    "multiTurnGenerated": "Multi-turn dataset generated",
+    "generateMultiTurn": "Generate multi-turn",
+    "emptyTitle": "No questions yet",
+    "emptyDescription": "Generate questions from your text chunks on the Text Split page, or add one manually."
   },
   "common": {
     "dataSource": "Data Source",
@@ -287,7 +294,12 @@
     "documentation": "Documentation",
     "viewOnGitHub": "View on GitHub",
     "collapse": "Collapse",
-    "goHome": "Go to Home"
+    "goHome": "Go to Home",
+    "comingSoon": "Coming soon...",
+    "unconfirming": "Cancelling...",
+    "export": "Export",
+    "navigationFailed": "Navigation failed",
+    "back": "Back"
   },
   "home": {
     "title": "cudaweb",
@@ -313,7 +325,7 @@
     "datasets": "Datasets",
     "lastUpdated": "Last Updated",
     "viewDetails": "View Details",
-    "createFirst": "Please create a project first",
+    "createFirst": "Create your first project",
     "noProjects": "No projects found",
     "notExist": "The project does not exist.",
     "createProject": "Create Project",
@@ -472,7 +484,9 @@
       "rebuildDesc": "Generate a completely new domain tree based on all document contents",
       "keepOption": "Keep Unchanged",
       "keepDesc": "Keep the current domain tree structure unchanged without any modifications"
-    }
+    },
+    "searchFiles": "Search files...",
+    "expandFileList": "Expand file list"
   },
   "domain": {
     "title": "Domain Knowledge Tree",
@@ -555,7 +569,13 @@
     "sampleSystemOptional": "System prompt (optional)",
     "sampleUserInstruction": "Human instruction",
     "sampleModelAnswer": "Model answer",
-    "fetchLabelStatsError": "Failed to fetch label statistics:"
+    "fetchLabelStatsError": "Failed to fetch label statistics:",
+    "fetchHuggingFaceTokenFailed": "Failed to load Hugging Face token:",
+    "enterDatasetName": "Please enter a dataset name",
+    "uploadFailed": "Upload failed",
+    "balancedExport": {
+      "atLeastOneTag": "Set a count greater than 0 for at least one tag"
+    }
   },
   "import": {
     "title": "Import",
@@ -618,7 +638,8 @@
     "importSuccess": "Dataset import completed!",
     "enterDatasetName": "Please enter dataset name",
     "noDatasetFound": "No matching datasets found",
-    "complete": "Complete"
+    "complete": "Complete",
+    "skipped": "Skipped: {{count}}"
   },
   "export_extended": {
     "answerFieldName": "Answer Field Name",
@@ -799,7 +820,13 @@
     "notRated": "Not Rated",
     "minScore": "Min Score",
     "maxScore": "Max Score",
-    "unconfirmed": "Unconfirmed"
+    "unconfirmed": "Unconfirmed",
+    "deletingProgress": "Deleting {{completed}}/{{total}} datasets...",
+    "multiTurnGenerateSuccess": "Multi-turn dataset generated",
+    "multiTurnGenerateError": "Failed to generate multi-turn dataset",
+    "emptyTitle": "No datasets yet",
+    "emptyDescription": "Generate answers for your questions to build a dataset, or import one.",
+    "emptyConversationsDescription": "Generate multi-turn conversations from the Questions page."
   },
   "rating": {
     "veryPoor": "Very Poor",
@@ -1019,7 +1046,10 @@
     "autoDistillTaskDetail": "Auto Distill Task: {{topic}}",
     "backgroundTaskCreated": "Background distill task created. You can check the progress in the task management center.",
     "backgroundTaskFailed": "Failed to create background task",
-    "taskExecutionError": "Task execution error: {{error}}"
+    "taskExecutionError": "Task execution error: {{error}}",
+    "stageBuildingMultiTurnDatasets": "Building multi-turn datasets...",
+    "multiTurnDatasetsProgress": "Multi-turn progress",
+    "startAutoDistillBackground": "Start auto-distill (runs in background)"
   },
   "tasks": {
     "pending": "{{count}} tasks are processing",
@@ -1077,7 +1107,8 @@
     "fetchFailed": "Failed to fetch task list",
     "createSuccess": "Task created successfully",
     "createFailed": "Failed to create task",
-    "multiTurnCreateSuccess": "Multi-turn conversation dataset task created successfully"
+    "multiTurnCreateSuccess": "Multi-turn conversation dataset task created successfully",
+    "emptyDescription": "Background jobs such as question and dataset generation appear here."
   },
   "train": {
     "startTraining": "Start Training",
@@ -1455,7 +1486,8 @@
         "customFormatRequired": "Please enter custom format",
         "invalidJson": "Invalid JSON format"
       }
-    }
+    },
+    "pendingAnswer": "Pending"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1483,6 +1515,13 @@
     "systemLogs": {
       "title": "System Logs",
       "liveUpdates": "Live Updates"
+    }
+  },
+  "training": {
+    "mapping": {
+      "loadFile": "Load file",
+      "mapFields": "Map fields",
+      "review": "Review"
     }
   }
 }

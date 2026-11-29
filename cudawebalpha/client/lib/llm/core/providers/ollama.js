@@ -130,7 +130,7 @@ class OllamaClient extends BaseClient {
       }
 
       if (!response.body) {
-        throw new Error('响应中没有可读取的数据流');
+        throw new Error('The response has no readable stream');
       }
 
       // 处理原始数据流，实现思维链的流式输出

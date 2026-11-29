@@ -48,7 +48,7 @@ class AlibailianClient extends BaseClient {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`阿里百炼 API 调用失败: ${response.status} ${errorText}`);
+        throw new Error(`Alibaba Bailian API call failed: ${response.status} ${errorText}`);
       }
 
       const data = await response.json();

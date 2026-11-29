@@ -10,13 +10,13 @@ export async function PUT(request, { params }) {
 
     // 验证参数
     if (!projectId || !tagId) {
-      return NextResponse.json({ error: '项目ID和标签ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID and tag ID are required' }, { status: 400 });
     }
 
     const { label } = await request.json();
 
     if (!label || !label.trim()) {
-      return NextResponse.json({ error: '标签名称不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Tag name is required' }, { status: 400 });
     }
 
     // 检查标签是否存在
@@ -25,12 +25,12 @@ export async function PUT(request, { params }) {
     });
 
     if (!existingTag) {
-      return NextResponse.json({ error: '标签不存在' }, { status: 404 });
+      return NextResponse.json({ error: 'Tag not found' }, { status: 404 });
     }
 
     // 检查项目ID是否匹配
     if (existingTag.projectId !== projectId) {
-      return NextResponse.json({ error: '无权限编辑此标签' }, { status: 403 });
+      return NextResponse.json({ error: 'You do not have permission to edit this tag' }, { status: 403 });
     }
 
     // 检查新标签名称是否已存在（同级标签）
@@ -44,7 +44,7 @@ export async function PUT(request, { params }) {
     });
 
     if (duplicateTag) {
-      return NextResponse.json({ error: '同级标签名称已存在' }, { status: 400 });
+      return NextResponse.json({ error: 'A sibling tag with this name already exists' }, { status: 400 });
     }
 
     // 更新标签
@@ -56,6 +56,6 @@ export async function PUT(request, { params }) {
     return NextResponse.json(updatedTag);
   } catch (error) {
     console.error('[标签编辑] 更新标签失败:', String(error));
-    return NextResponse.json({ error: error.message || '更新标签失败' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to update tag' }, { status: 500 });
   }
 }

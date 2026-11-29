@@ -41,7 +41,7 @@ export async function generateQuestionsFromTemplate(projectId, template) {
       successCount,
       failCount,
       errors,
-      message: `成功为 ${successCount} 个数据源创建问题，${failCount} 个失败`
+      message: `Created questions for ${successCount} data sources, ${failCount} failed`
     };
   } catch (error) {
     console.error('生成问题失败:', error);
@@ -50,7 +50,7 @@ export async function generateQuestionsFromTemplate(projectId, template) {
       successCount,
       failCount,
       errors: [...errors, error.message],
-      message: '生成问题过程中发生错误'
+      message: 'An error occurred while generating questions'
     };
   }
 }
@@ -223,7 +223,7 @@ export async function generateQuestionsFromTemplateEdit(projectId, template) {
       successCount,
       failCount,
       errors,
-      message: `成功为 ${successCount} 个数据源创建问题，${failCount} 个失败`
+      message: `Created questions for ${successCount} data sources, ${failCount} failed`
     };
   } catch (error) {
     console.error('生成问题失败:', error);
@@ -232,7 +232,7 @@ export async function generateQuestionsFromTemplateEdit(projectId, template) {
       successCount,
       failCount,
       errors: [...errors, error.message],
-      message: '生成问题过程中发生错误'
+      message: 'An error occurred while generating questions'
     };
   }
 }
@@ -268,7 +268,7 @@ export async function checkTemplateGenerationAvailability(projectId, sourceType)
     return {
       available: false,
       count: 0,
-      message: '检查数据源时发生错误'
+      message: 'An error occurred while checking data sources'
     };
   }
 }

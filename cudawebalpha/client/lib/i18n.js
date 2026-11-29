@@ -32,6 +32,10 @@ if (!isServer && !i18n.isInitialized) {
         }
       },
       fallbackLng: 'en',
+      // Only these three exist. Without this, a browser reporting 'en-US'
+      // leaves i18n.language as 'en-US', and every `language === 'en'` check in
+      // the app (prompt settings, generation language, ...) treats it as Chinese.
+      supportedLngs: ['en', 'zh-CN', 'tr'],
       debug: false, // Disable debug logs
       saveMissing: false, // Don't log missing keys
       missingKeyHandler: (lng, ns, key) => key, // Return key silently without logging
@@ -45,7 +49,14 @@ if (!isServer && !i18n.isInitialized) {
       detection: {
         order: ['localStorage', 'navigator'],
         lookupLocalStorage: 'i18nextLng',
-        caches: ['localStorage']
+        caches: ['localStorage'],
+        // 'en-US' -> 'en', 'zh' / 'zh-Hans' -> 'zh-CN', 'tr-TR' -> 'tr'. Also fixes
+        // values already cached in localStorage by older builds.
+        convertDetectedLanguage: lng => {
+          if (!lng) return lng;
+          if (lng.toLowerCase().startsWith('zh')) return 'zh-CN';
+          return lng.split('-')[0];
+        }
       }
     });
 }

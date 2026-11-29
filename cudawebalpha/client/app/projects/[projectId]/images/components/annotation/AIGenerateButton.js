@@ -33,7 +33,7 @@ export default function AIGenerateButton({
 
   const handleGenerate = async () => {
     if (!projectId || !imageName || !question) {
-      toast.error(t('images.missingParameters', { defaultValue: '缺少必要参数' }));
+      toast.error(t('images.missingParameters', { defaultValue: 'Missing required parameters' }));
       return;
     }
 

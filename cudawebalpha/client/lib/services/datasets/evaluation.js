@@ -22,11 +22,11 @@ export async function evaluateDataset(projectId, datasetId, model, language = 'z
     // 1. 获取数据集信息
     const dataset = await getDatasetsById(datasetId);
     if (!dataset) {
-      throw new Error('数据集不存在');
+      throw new Error('Dataset not found');
     }
 
     if (dataset.projectId !== projectId) {
-      throw new Error('数据集不属于指定项目');
+      throw new Error('The dataset does not belong to this project');
     }
 
     // 2. 根据 questionId 获取原始文本块内容
@@ -81,7 +81,7 @@ export async function evaluateDataset(projectId, datasetId, model, language = 'z
       evaluationResult = extractJsonFromLLMOutput(answer);
 
       if (!evaluationResult || typeof evaluationResult.score !== 'number' || !evaluationResult.evaluation) {
-        throw new Error('评估结果格式错误');
+        throw new Error('Invalid evaluation result format');
       }
 
       // 验证评分范围
@@ -93,7 +93,7 @@ export async function evaluateDataset(projectId, datasetId, model, language = 'z
       evaluationResult.score = Math.round(evaluationResult.score * 2) / 2;
     } catch (error) {
       console.error('解析评估结果失败:', error);
-      throw new Error('AI评估结果解析失败，请重试');
+      throw new Error('Could not parse the AI evaluation result, please retry');
     }
 
     // 6. 更新数据集评估结果

@@ -211,7 +211,7 @@ export default function ChunkList({
       });
 
       if (!response.ok) {
-        throw new Error('批量编辑失败');
+        throw new Error('Batch edit failed');
       }
 
       const result = await response.json();
@@ -231,7 +231,7 @@ export default function ChunkList({
         // 显示成功消息
         console.log(`成功更新了 ${result.updatedCount} 个文本块`);
       } else {
-        throw new Error(result.message || '批量编辑失败');
+        throw new Error(result.message || 'Batch edit failed');
       }
     } catch (error) {
       console.error('批量编辑失败:', error);

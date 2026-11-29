@@ -13,6 +13,7 @@ import ProjectList from '@/components/home/ProjectList';
 import SearchIcon from '@mui/icons-material/Search';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import PageHeader from '@/components/common/PageHeader';
 
 export default function ProjectsListPage() {
   const { t } = useTranslation();
@@ -94,43 +95,17 @@ export default function ProjectsListPage() {
 
   return (
     <>
-      <Container maxWidth="xl" sx={{ py: 4 }}>
+      <Container maxWidth="xl" sx={{ py: 3 }}>
         {/* Header Section */}
         <Box sx={{ mb: 4 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-            <Box>
-              <Typography variant="h4" fontWeight={700} sx={{ mb: 1 }}>
-                {t('projects.title', 'Projects')}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {t('projects.subtitle', 'Manage and organize your datasets')}
-              </Typography>
-            </Box>
-            <Button
-              variant="contained"
-              startIcon={<AddCircleOutlineIcon />}
-              onClick={() => setCreateDialogOpen(true)}
-              sx={{
-                borderRadius: 1,
-                textTransform: 'none',
-                px: 3,
-                py: 1.5,
-                fontWeight: 600,
-                boxShadow: theme.palette.mode === 'dark' 
-                  ? '0 4px 12px rgba(139, 92, 246, 0.3)'
-                  : '0 4px 12px rgba(139, 92, 246, 0.2)',
-                '&:hover': {
-                  boxShadow: theme.palette.mode === 'dark' 
-                    ? '0 6px 16px rgba(139, 92, 246, 0.4)'
-                    : '0 6px 16px rgba(139, 92, 246, 0.3)',
-                  transform: 'translateY(-2px)'
-                },
-                transition: 'all 0.2s ease'
-              }}
-            >
-              {t('projects.create', 'New Project')}
-            </Button>
-          </Box>
+          <PageHeader
+            description={t('projects.subtitle', 'Manage and organize your datasets')}
+            actions={
+              <Button variant="contained" startIcon={<AddCircleOutlineIcon />} onClick={() => setCreateDialogOpen(true)}>
+                {t('projects.create', 'New Project')}
+              </Button>
+            }
+          />
 
           {/* Stats and Search */}
           <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center', mb: 3 }}>

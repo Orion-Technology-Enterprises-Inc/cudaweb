@@ -7,7 +7,7 @@ export async function GET(request, { params }) {
     const project = await getProject(projectId);
     const taskConfig = await getTaskConfig(projectId);
     if (!project) {
-      return Response.json({ error: '项目不存在' }, { status: 404 });
+      return Response.json({ error: 'Project not found' }, { status: 404 });
     }
     return Response.json({ ...project, taskConfig });
   } catch (error) {
@@ -24,13 +24,13 @@ export async function PUT(request, { params }) {
 
     // 验证必要的字段
     if (!projectData.name && !projectData.defaultModelConfigId) {
-      return Response.json({ error: '项目名称不能为空' }, { status: 400 });
+      return Response.json({ error: 'Project name is required' }, { status: 400 });
     }
 
     const updatedProject = await updateProject(projectId, projectData);
 
     if (!updatedProject) {
-      return Response.json({ error: '项目不存在' }, { status: 404 });
+      return Response.json({ error: 'Project not found' }, { status: 404 });
     }
 
     return Response.json(updatedProject);
@@ -47,7 +47,7 @@ export async function DELETE(request, { params }) {
     const success = await deleteProject(projectId);
 
     if (!success) {
-      return Response.json({ error: '项目不存在' }, { status: 404 });
+      return Response.json({ error: 'Project not found' }, { status: 404 });
     }
 
     return Response.json({ success: true });

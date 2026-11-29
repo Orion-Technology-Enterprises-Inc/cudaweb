@@ -21,6 +21,7 @@ import ProjectCard from './ProjectCard';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 
 export default function ProjectList({ projects, onCreateProject, searchTerm = '' }) {
   const { t } = useTranslation();
@@ -56,7 +57,7 @@ export default function ProjectList({ projects, onCreateProject, searchTerm = ''
       window.location.reload();
     } catch (error) {
       console.error('删除项目失败:', error);
-      alert(error.message || t('projects.deleteFailed'));
+      toast.error(error.message || t('projects.deleteFailed'));
     } finally {
       setLoading(false);
       handleCloseDeleteDialog();

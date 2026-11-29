@@ -146,7 +146,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       }
     } catch (error) {
       console.error('生成数据集出错:', error);
-      toast.error(error.message || '生成数据集失败');
+      toast.error(error.message || 'Failed to generate dataset');
     } finally {
       // 延迟关闭处理状态，确保用户可以看到完成的进度
       setTimeout(() => {
@@ -232,7 +232,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       // 首先检查项目是否配置了多轮对话设置
       const configResponse = await axios.get(`/api/projects/${projectId}/tasks`);
       if (configResponse.status !== 200) {
-        throw new Error('获取项目配置失败');
+        throw new Error('Failed to load project configuration');
       }
 
       const config = configResponse.data;

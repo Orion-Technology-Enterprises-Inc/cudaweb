@@ -18,7 +18,7 @@ export async function POST(request) {
       return NextResponse.json(
         {
           success: false,
-          error: '项目ID不能为空'
+          error: 'Project ID is required'
         },
         { status: 400 }
       );
@@ -33,7 +33,7 @@ export async function POST(request) {
       return NextResponse.json(
         {
           success: false,
-          error: '项目目录不存在'
+          error: 'Project folder not found'
         },
         { status: 404 }
       );
@@ -44,7 +44,7 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
-      message: '项目目录已删除'
+      message: 'Project folder deleted'
     });
   } catch (error) {
     console.error('删除项目目录出错:', String(error));

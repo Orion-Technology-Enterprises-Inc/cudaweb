@@ -18,7 +18,7 @@ export async function POST(request) {
       return NextResponse.json(
         {
           success: false,
-          error: '项目ID不能为空'
+          error: 'Project ID is required'
         },
         { status: 400 }
       );
@@ -47,7 +47,7 @@ export async function POST(request) {
 
     return NextResponse.json({
       success: true,
-      message: '已打开项目目录'
+      message: 'Opened the project folder'
     });
   } catch (error) {
     console.error('打开项目目录出错:', String(error));

@@ -73,7 +73,7 @@ class BaseClient {
 
   // 抽象方法
   _getModel() {
-    throw new Error('_getModel 子类方法必须实现');
+    throw new Error('_getModel must be implemented by the subclass');
   }
 
   /**
@@ -115,11 +115,11 @@ class BaseClient {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`API请求失败: ${response.status} ${response.statusText}\n${errorText}`);
+        throw new Error(`API request failed: ${response.status} ${response.statusText}\n${errorText}`);
       }
 
       if (!response.body) {
-        throw new Error('响应中没有可读取的数据流');
+        throw new Error('The response has no readable stream');
       }
 
       // 处理原始数据流，实现思维链的流式输出

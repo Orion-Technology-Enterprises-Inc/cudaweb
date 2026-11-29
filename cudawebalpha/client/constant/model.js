@@ -53,7 +53,7 @@ export const MODEL_PROVIDERS = [
   },
   {
     id: 'siliconcloud',
-    name: '硅基流动',
+    name: 'SiliconFlow',
     defaultEndpoint: 'https://api.siliconflow.cn/v1/',
     defaultModels: [
       'deepseek-ai/DeepSeek-R1',
@@ -76,13 +76,13 @@ export const MODEL_PROVIDERS = [
   },
   {
     id: 'zhipu',
-    name: '智谱AI',
+    name: 'Zhipu AI',
     defaultEndpoint: 'https://open.bigmodel.cn/api/paas/v4/',
     defaultModels: ['glm-4-flash', 'glm-4-flashx', 'glm-4-plus', 'glm-4-long']
   },
   {
     id: 'Doubao',
-    name: '火山引擎',
+    name: 'Volcengine',
     defaultEndpoint: 'https://ark.cn-beijing.volces.com/api/v3/',
     defaultModels: []
   },
@@ -110,7 +110,7 @@ export const MODEL_PROVIDERS = [
   },
   {
     id: 'alibailian',
-    name: '阿里云百炼',
+    name: 'Alibaba Cloud Bailian',
     defaultEndpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     defaultModels: ['qwen-max-latest', 'qwen-max-2025-01-25']
   }

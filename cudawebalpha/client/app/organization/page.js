@@ -39,6 +39,8 @@ import {
   PairClusterCard,
   useNetworkConnection
 } from '@/components/organization/NetworkConnection';
+import PageHeader from '@/components/common/PageHeader';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 const GB = 1024 ** 3;
 
@@ -140,7 +142,7 @@ export default function OrganizationPage() {
 
   const removeMember = async (member) => {
     const label = member.email || member.username || member.user_id;
-    if (!window.confirm(`Remove ${label} from this organization?`)) return;
+    if (!(await confirmAction(`Remove ${label} from this organization?`, { title: 'Remove member?', confirmText: 'Remove', destructive: true }))) return;
     try {
       const res = await fetch(
         `/api/organization?userId=${encodeURIComponent(member.user_id ?? member.id)}`,
@@ -239,26 +241,22 @@ export default function OrganizationPage() {
   };
 
   return (
-    <Container maxWidth={false} sx={{ p: 3 }}>
-      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" sx={{ mb: 3 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
-            {org?.name || 'Organization'}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            This machine is the parent node — it leads the cudawebDC network for this organization.
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Typography variant="body2" color="text.secondary">
-            Connection
-          </Typography>
-          <ConnectionModeSelect {...connection} />
-          <Button startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
-            Refresh
-          </Button>
-        </Stack>
-      </Stack>
+    <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
+      <PageHeader
+        title={org?.name}
+        description="This machine is the parent node — it leads the cudawebDC network for this organization."
+        actions={
+          <>
+            <Typography variant="body2" color="text.secondary">
+              Connection
+            </Typography>
+            <ConnectionModeSelect {...connection} />
+            <Button variant="outlined" startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       <ConnectionStatusCard info={connection.info} refresh={connection.refresh} />
       <PairClusterCard />
@@ -674,6 +672,6 @@ export default function OrganizationPage() {
           </Table>
         </TableContainer>
       )}
-    </Container>
+    </Box>
   );
 }

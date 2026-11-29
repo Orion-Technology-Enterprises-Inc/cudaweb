@@ -9,10 +9,10 @@ export async function GET(request, { params }) {
     const { projectId, datasetId } = params;
     // 验证项目ID
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
     if (!datasetId) {
-      return NextResponse.json({ error: '数据集ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Dataset ID is required' }, { status: 400 });
     }
     const { searchParams } = new URL(request.url);
     const operateType = searchParams.get('operateType');
@@ -28,7 +28,7 @@ export async function GET(request, { params }) {
     console.error('获取数据集详情失败:', String(error));
     return NextResponse.json(
       {
-        error: error.message || '获取数据集详情失败'
+        error: error.message || 'Failed to load dataset details'
       },
       { status: 500 }
     );
@@ -44,10 +44,10 @@ export async function PATCH(request, { params }) {
 
     // 验证参数
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
     if (!datasetId) {
-      return NextResponse.json({ error: '数据集ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Dataset ID is required' }, { status: 400 });
     }
 
     const body = await request.json();
@@ -55,12 +55,12 @@ export async function PATCH(request, { params }) {
 
     // 验证评分范围
     if (score !== undefined && (score < 0 || score > 5)) {
-      return NextResponse.json({ error: '评分必须在0-5之间' }, { status: 400 });
+      return NextResponse.json({ error: 'Rating must be between 0 and 5' }, { status: 400 });
     }
 
     // 验证标签格式
     if (tags !== undefined && !Array.isArray(tags)) {
-      return NextResponse.json({ error: '标签必须是数组格式' }, { status: 400 });
+      return NextResponse.json({ error: 'Tags must be an array' }, { status: 400 });
     }
 
     // 更新数据集元数据
@@ -74,7 +74,7 @@ export async function PATCH(request, { params }) {
     console.error('更新数据集元数据失败:', String(error));
     return NextResponse.json(
       {
-        error: error.message || '更新数据集元数据失败'
+        error: error.message || 'Failed to update dataset metadata'
       },
       { status: 500 }
     );

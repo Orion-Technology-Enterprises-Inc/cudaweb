@@ -176,7 +176,7 @@ export default function FieldMappingStep({ previewData, onMappingComplete, onErr
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         {t(
           'import.mappingDescription',
-          '请将源数据的字段映射到目标字段。系统已自动识别可能的映射关系，您可以根据需要调整。'
+          'Map each source field to a target field. Likely matches were detected automatically; adjust them if needed.'
         )}
       </Typography>
 

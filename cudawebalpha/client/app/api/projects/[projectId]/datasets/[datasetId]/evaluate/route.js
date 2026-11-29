@@ -10,11 +10,11 @@ export async function POST(request, { params }) {
     const { model, language = 'zh-CN' } = await request.json();
 
     if (!projectId || !datasetId) {
-      return NextResponse.json({ success: false, message: '项目ID和数据集ID不能为空' }, { status: 400 });
+      return NextResponse.json({ success: false, message: 'Project ID and dataset ID are required' }, { status: 400 });
     }
 
     if (!model) {
-      return NextResponse.json({ success: false, message: '模型配置不能为空' }, { status: 400 });
+      return NextResponse.json({ success: false, message: 'Model configuration is required' }, { status: 400 });
     }
 
     // 使用评估服务进行数据集评估
@@ -26,11 +26,11 @@ export async function POST(request, { params }) {
 
     return NextResponse.json({
       success: true,
-      message: '数据集评估完成',
+      message: 'Dataset evaluation complete',
       data: result.data
     });
   } catch (error) {
     console.error('数据集评估失败:', error);
-    return NextResponse.json({ success: false, message: `评估失败: ${error.message}` }, { status: 500 });
+    return NextResponse.json({ success: false, message: `Evaluation failed: ${error.message}` }, { status: 500 });
   }
 }

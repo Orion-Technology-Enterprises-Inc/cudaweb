@@ -27,8 +27,6 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ChatIcon from '@mui/icons-material/Chat';
 import ImageIcon from '@mui/icons-material/Image';
 import StorageIcon from '@mui/icons-material/Storage';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import GitHubIcon from '@mui/icons-material/GitHub';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import UpdateChecker from '../UpdateChecker';
@@ -46,7 +44,7 @@ export default function MobileDrawer({
   toggleMobileSubmenu,
   currentProject
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   return (
     <Drawer
@@ -288,45 +286,6 @@ export default function MobileDrawer({
 
         {/* Utilities Section */}
         <Box sx={styles.getDrawerUtilitiesStyles(theme)}>
-          <ListItem disablePadding sx={{ mb: 0.5 }}>
-            <ListItemButton
-              component="a"
-              href={
-                i18n.language === 'zh-CN' ? 'https://docs.alphaweb.com/' : 'https://docs.alphaweb.com/en'
-              }
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={toggleDrawer}
-              sx={styles.getDrawerListItemButtonStyles(theme)}
-            >
-              <ListItemIcon sx={styles.listItemIconStyles}>
-                <HelpOutlineIcon sx={styles.getIconColorStyles(theme)} />
-              </ListItemIcon>
-              <ListItemText
-                primary={t('common.documentation', 'Documentation')}
-                primaryTypographyProps={styles.listItemTextStyles}
-              />
-            </ListItemButton>
-          </ListItem>
-
-          <ListItem disablePadding sx={{ mb: 0.5 }}>
-            <ListItemButton
-              onClick={() => {
-                window.open('https://github.com/ConardLi/cudaweb-client', '_blank');
-                toggleDrawer();
-              }}
-              sx={styles.getDrawerListItemButtonStyles(theme)}
-            >
-              <ListItemIcon sx={styles.listItemIconStyles}>
-                <GitHubIcon sx={styles.getIconColorStyles(theme)} />
-              </ListItemIcon>
-              <ListItemText
-                primary={t('common.viewOnGitHub', 'View on GitHub')}
-                primaryTypographyProps={styles.listItemTextStyles}
-              />
-            </ListItemButton>
-          </ListItem>
-
           <ListItem disablePadding sx={{ mb: 1 }}>
             <Box sx={{ px: 1, width: '100%' }}>
               <UpdateChecker />

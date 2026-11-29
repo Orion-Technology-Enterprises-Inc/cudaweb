@@ -2,12 +2,13 @@
 
 import * as styles from '@/app/projects/[projectId]/file-management/styles/fileManagementStyles';
 
-import { Alert, Box, Container, Snackbar, Typography } from '@mui/material';
+import { Alert, Container } from '@mui/material';
+import { toast } from 'sonner';
 
 import FileManagerLayout from '@/app/projects/[projectId]/file-management/components/FileManagerLayout';
 import useFileManagement from '@/app/projects/[projectId]/file-management/hooks/useFileManagement';
-import { useState } from 'react';
 import { useTheme } from '@mui/material/styles';
+import PageHeader from '@/components/common/PageHeader';
 
 export default function FileManagementPage() {
   const theme = useTheme();
@@ -27,30 +28,21 @@ export default function FileManagementPage() {
     error
   } = useFileManagement();
 
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-
   const handleUpload = async uploadedFiles => {
     try {
       await handleFileUpload(uploadedFiles);
-      setSnackbar({ open: true, message: 'Files uploaded successfully', severity: 'success' });
+      toast.success('Files uploaded');
     } catch (err) {
-      setSnackbar({ open: true, message: err.message || 'Failed to upload files', severity: 'error' });
+      toast.error(err.message || 'Failed to upload files');
     }
   };
 
   return (
     <Container maxWidth={false} sx={styles.getFileManagerContainerStyles(theme)}>
-      <Box sx={{ mb: 2 }}>
-        <Typography variant="h4" fontWeight={700} sx={{ mb: 1 }}>
-          File Management
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Upload, download, and manage your files
-        </Typography>
-      </Box>
+      <PageHeader description="Upload, download, and manage your files" sx={{ mb: 2 }} />
 
       {error && error !== 'Internal server error' && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => {}}>
+        <Alert severity="error" sx={{ mb: 2 }}>
           {error}
         </Alert>
       )}
@@ -76,18 +68,6 @@ export default function FileManagementPage() {
         loading={loading}
       />
 
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={6000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
-        <Alert
-          onClose={() => setSnackbar({ ...snackbar, open: false })}
-          severity={snackbar.severity}
-          sx={{ width: '100%' }}>
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
     </Container>
   );
 }

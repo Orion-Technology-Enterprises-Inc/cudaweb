@@ -85,7 +85,7 @@ export async function POST(request, { params }) {
     const successCount = results.filter(r => r.success).length;
     const failureCount = results.filter(r => !r.success).length;
 
-    console.log(`批量生成完成: 成功${successCount}个, 失败${failureCount}个`);
+    console.log(`Batch generation complete: ${successCount} succeeded, ${failureCount} failed`);
 
     return NextResponse.json({
       success: true,

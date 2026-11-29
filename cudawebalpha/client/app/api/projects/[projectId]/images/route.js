@@ -52,14 +52,14 @@ export async function DELETE(request, { params }) {
     const imageId = searchParams.get('imageId');
 
     if (!imageId) {
-      return NextResponse.json({ error: '缺少图片ID' }, { status: 400 });
+      return NextResponse.json({ error: 'Image ID is required' }, { status: 400 });
     }
 
     // 获取图片信息
     const image = await getImageDetail(imageId);
 
     if (!image) {
-      return NextResponse.json({ error: '图片不存在' }, { status: 404 });
+      return NextResponse.json({ error: 'Image not found' }, { status: 404 });
     }
 
     // 删除关联的数据集

@@ -62,11 +62,11 @@ export function useImageDatasets(projectId, filters = {}) {
     async datasetId => {
       try {
         await axios.delete(`/api/projects/${projectId}/image-datasets/${datasetId}`);
-        toast.success(t('imageDatasets.deleteSuccess', { defaultValue: '删除成功' }));
+        toast.success(t('imageDatasets.deleteSuccess', { defaultValue: 'Deleted' }));
         fetchDatasets();
       } catch (error) {
         console.error('Failed to delete dataset:', error);
-        toast.error(t('imageDatasets.deleteFailed', { defaultValue: '删除失败' }));
+        toast.error(t('imageDatasets.deleteFailed', { defaultValue: 'Delete failed' }));
       }
     },
     [projectId, fetchDatasets, t]

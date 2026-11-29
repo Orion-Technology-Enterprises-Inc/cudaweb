@@ -55,7 +55,7 @@ export async function GET(request) {
       return NextResponse.json(
         {
           success: false,
-          error: '缺少任务ID'
+          error: 'Task ID is required'
         },
         { status: 400 }
       );
@@ -68,7 +68,7 @@ export async function GET(request) {
       return NextResponse.json(
         {
           success: false,
-          error: '任务不存在'
+          error: 'Task not found'
         },
         { status: 404 }
       );
@@ -101,7 +101,7 @@ async function executeMigration(taskId) {
     const task = migrationTasks.get(taskId);
 
     if (!task) {
-      console.error(`任务 ${taskId} 不存在`);
+      console.error(`Task ${taskId} not found`);
       return;
     }
 

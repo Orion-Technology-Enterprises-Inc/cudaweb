@@ -23,9 +23,9 @@ import {
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
-import PrecisionManufacturingIcon from '@mui/icons-material/PrecisionManufacturing';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { toast } from 'sonner';
+import PageHeader from '@/components/common/PageHeader';
 
 const POLL_MS = 3000;
 
@@ -305,19 +305,10 @@ export default function RoboticsPage() {
 
   return (
     <Box sx={{ p: 3, maxWidth: 1400, mx: 'auto' }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <PrecisionManufacturingIcon fontSize="large" color="primary" />
-          <Box>
-            <Typography variant="h4" fontWeight={600}>Robotics</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Connect NVIDIA Jetson and Orin edge devices to this machine. Robots report live telemetry, take
-              commands, and run on the models cudaweb serves - on this GPU or across your cluster.
-            </Typography>
-          </Box>
-        </Stack>
-        <Button startIcon={<RefreshIcon />} onClick={load}>Refresh</Button>
-      </Stack>
+      <PageHeader
+        description="Connect NVIDIA Jetson and Orin edge devices to this machine. Robots report live telemetry, take commands, and run on the models cudaweb serves - on this GPU or across your cluster."
+        actions={<Button variant="outlined" startIcon={<RefreshIcon />} onClick={load}>Refresh</Button>}
+      />
 
       {error && <Alert severity="error" sx={{ my: 2 }}>{error}</Alert>}
 

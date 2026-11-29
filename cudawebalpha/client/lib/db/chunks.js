@@ -138,7 +138,7 @@ export async function getChunkContentsByNames(projectId, chunkNames) {
 
     return contentMap;
   } catch (error) {
-    console.error('批量获取文本块内容失败', error);
+    console.error('Failed to load text chunk contents', error);
     throw error;
   }
 }

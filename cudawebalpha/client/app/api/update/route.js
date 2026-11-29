@@ -14,7 +14,7 @@ export async function POST() {
       return NextResponse.json(
         {
           success: false,
-          message: '更新功能仅在客户端环境中可用'
+          message: 'Updates are only available in the desktop app'
         },
         { status: 400 }
       );

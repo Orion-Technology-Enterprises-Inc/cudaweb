@@ -24,6 +24,7 @@ import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useTranslation } from 'react-i18next';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 /**
  * 项目迁移对话框组件
@@ -74,7 +75,7 @@ export default function MigrationDialog({ open, onClose, projectIds = [] }) {
   // 删除项目目录
   const handleDeleteDirectory = async projectId => {
     try {
-      if (!window.confirm(t('migration.confirmDelete'))) {
+      if (!(await confirmAction(t('migration.confirmDelete'), { destructive: true }))) {
         return;
       }
 

@@ -16,20 +16,20 @@ export async function GET(request, { params }) {
     const chunkName = searchParams.get('chunkName');
 
     if (!chunkName) {
-      return NextResponse.json({ error: '文本块名称不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Text chunk name is required' }, { status: 400 });
     }
 
     // 根据名称和项目ID查询文本块
     const chunk = await getChunkByName(projectId, chunkName);
 
     if (!chunk) {
-      return NextResponse.json({ error: '未找到指定的文本块' }, { status: 404 });
+      return NextResponse.json({ error: 'Text chunk not found' }, { status: 404 });
     }
 
     // 返回文本块信息
     return NextResponse.json(chunk);
   } catch (error) {
     console.error('根据名称获取文本块失败:', String(error));
-    return NextResponse.json({ error: '获取文本块失败: ' + error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to load text chunks: ' + error.message }, { status: 500 });
   }
 }

@@ -30,7 +30,7 @@ export async function processTask(taskId) {
     });
 
     if (!task) {
-      console.error(`任务不存在: ${taskId}`);
+      console.error(`Task not found: ${taskId}`);
       return;
     }
 
@@ -76,12 +76,12 @@ export async function processTask(taskId) {
         console.log(`Model training task ${taskId} - will be processed by Python worker`);
         break;
       default:
-        console.error(`未知任务类型: ${task.taskType}`);
-        await updateTask(taskId, { status: TASK.STATUS.FAILED, note: `未知任务类型: ${task.taskType}` });
+        console.error(`Unknown task type: ${task.taskType}`);
+        await updateTask(taskId, { status: TASK.STATUS.FAILED, note: `Unknown task type: ${task.taskType}` });
     }
   } catch (error) {
     console.error(`处理任务失败: ${taskId}`, String(error));
-    await updateTask(taskId, { status: TASK.STATUS.FAILED, note: `处理失败: ${error.message}` });
+    await updateTask(taskId, { status: TASK.STATUS.FAILED, note: `Failed: ${error.message}` });
   }
 }
 
@@ -139,7 +139,7 @@ export async function startTaskProcessor() {
         });
       }
     } else {
-      console.log('没有待处理的任务');
+      console.log('No pending tasks');
     }
   } catch (error) {
     console.error('启动任务处理器失败', error);

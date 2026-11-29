@@ -22,7 +22,7 @@ export async function processDataCleaningTask(task) {
     try {
       modelInfo = JSON.parse(task.modelInfo);
     } catch (error) {
-      throw new Error(`模型信息解析失败: ${error.message}`);
+      throw new Error(`Failed to parse model info: ${error.message}`);
     }
 
     // 获取项目配置
@@ -43,12 +43,12 @@ export async function processDataCleaningTask(task) {
     });
 
     if (chunks.length === 0) {
-      console.log(`项目 ${task.projectId} 没有需要清洗的文本块`);
+      console.log(`Project ${task.projectId} has no chunks to clean`);
       await updateTask(task.id, {
         status: 1,
         completedCount: 0,
         totalCount: 0,
-        note: '没有需要清洗的文本块'
+        note: 'No chunks to clean'
       });
       return;
     }
@@ -57,7 +57,7 @@ export async function processDataCleaningTask(task) {
     const totalCount = chunks.length;
     await updateTask(task.id, {
       totalCount,
-      detail: `待处理文本块数量: ${totalCount}`
+      detail: `Chunks to process: ${totalCount}`
     });
 
     // 2. 批量处理每个文本块
@@ -94,7 +94,7 @@ export async function processDataCleaningTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 原始总长度: ${totalOriginalLength}, 清洗后总长度: ${totalCleanedLength}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, original length: ${totalOriginalLength}, cleaned length: ${totalCleanedLength}`
         });
 
         return { success: true, chunkId: chunk.id, result };
@@ -105,7 +105,7 @@ export async function processDataCleaningTask(task) {
         // 更新任务进度
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
-          detail: `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 原始总长度: ${totalOriginalLength}, 清洗后总长度: ${totalCleanedLength}`
+          detail: `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, original length: ${totalOriginalLength}, cleaned length: ${totalCleanedLength}`
         });
 
         return { success: false, chunkId: chunk.id, error: error.message };
@@ -133,8 +133,8 @@ export async function processDataCleaningTask(task) {
     console.error(`数据清洗任务处理失败: ${task.id}`, error);
     await updateTask(task.id, {
       status: 2,
-      detail: `处理失败: ${error.message}`,
-      note: `处理失败: ${error.message}`
+      detail: `Failed: ${error.message}`,
+      note: `Failed: ${error.message}`
     });
   }
 }

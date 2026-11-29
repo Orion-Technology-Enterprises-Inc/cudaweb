@@ -12,11 +12,11 @@ export async function GET(request, { params }) {
 
     // 验证参数
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
     if (!tagId) {
-      return NextResponse.json({ error: '标签ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Tag ID is required' }, { status: 400 });
     }
 
     // 获取标签信息
@@ -25,7 +25,7 @@ export async function GET(request, { params }) {
     });
 
     if (!tag) {
-      return NextResponse.json({ error: '标签不存在' }, { status: 404 });
+      return NextResponse.json({ error: 'Tag not found' }, { status: 404 });
     }
 
     // 获取或创建蒸馏文本块
@@ -62,6 +62,6 @@ export async function GET(request, { params }) {
     return NextResponse.json(questions);
   } catch (error) {
     console.error('[distill/questions/by-tag] 获取问题失败:', String(error));
-    return NextResponse.json({ error: error.message || '获取问题失败' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to load questions' }, { status: 500 });
   }
 }

@@ -9,7 +9,7 @@ export async function GET(request, { params }) {
     const { projectId } = params;
 
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
     // 获取项目所有对话数据集

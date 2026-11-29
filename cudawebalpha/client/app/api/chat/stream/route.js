@@ -1,32 +1,6 @@
 import LLMClient from '@/lib/llm/core/index';
 import { NextResponse } from 'next/server';
 
-/**
- * Clean up JSON artifacts from model responses (streaming version)
- * This progressively cleans the stream as it comes in
- */
-function cleanStreamChunk(chunk, buffer = '') {
-  // Add chunk to buffer for context
-  const fullText = buffer + chunk;
-  
-  // Check if we're at the start and need to skip JSON opening
-  if (buffer.length < 50) { // Only check beginning
-    // Skip leading JSON artifacts
-    const cleaned = chunk.replace(/^[,\s]*"[^"]*"\s*:\s*"?/, '');
-    if (cleaned !== chunk) {
-      return { cleaned, skipChunk: cleaned === '' };
-    }
-  }
-  
-  // Check if we're at the end and need to clean JSON closing
-  const trailingMatch = chunk.match(/["'\s}\]]+$/);
-  if (trailingMatch) {
-    return { cleaned: chunk.replace(/["'\s}\]]+$/, ''), skipChunk: false };
-  }
-  
-  return { cleaned: chunk, skipChunk: false };
-}
-
 export async function POST(request) {
   try {
     // Get request body
@@ -75,12 +49,13 @@ export async function POST(request) {
         { signal: request.signal }
       );
 
-      // The chatStreamAPI already returns a properly formatted streaming Response
-      // We just need to add JSON artifact cleaning to the stream
+      // chatStreamAPI already emits clean, decoded token text. Pass the bytes
+      // straight through. A previous "JSON artifact cleaner" stripped
+      // /["'\s}\]]+$/ off every chunk - the stream contains no JSON, so it ate
+      // the trailing space/newline of most tokens (mashing words together) and
+      // truncated legitimate trailing " } ] in code. Same fix as alphaweb
+      // b301a7d. Forwarding verbatim also keeps multibyte UTF-8 intact.
       const reader = streamResponse.body.getReader();
-      const encoder = new TextEncoder();
-      const decoder = new TextDecoder();
-      let accumulatedText = '';
 
       const stream = new ReadableStream({
         async start(controller) {
@@ -91,17 +66,7 @@ export async function POST(request) {
                 controller.close();
                 break;
               }
-
-              const chunk = decoder.decode(value, { stream: true });
-              
-              // Clean JSON artifacts from each chunk
-              const { cleaned, skipChunk } = cleanStreamChunk(chunk, accumulatedText);
-              accumulatedText += chunk;
-
-              // Send cleaned chunk to the client (skip if it was all artifacts)
-              if (!skipChunk && cleaned) {
-                controller.enqueue(encoder.encode(cleaned));
-              }
+              controller.enqueue(value);
             }
           } catch (error) {
             console.error('Error processing stream:', error);

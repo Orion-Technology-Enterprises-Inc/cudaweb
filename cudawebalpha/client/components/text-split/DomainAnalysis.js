@@ -320,7 +320,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
       console.error('保存标签失败:', error);
       setSnackbar({
         open: true,
-        message: error.message || '保存标签失败',
+        message: error.message || 'Failed to save tags',
         severity: 'error'
       });
     } finally {
@@ -333,7 +333,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
     if (!labelValue.label.trim()) {
       setSnackbar({
         open: true,
-        message: '标签名称不能为空',
+        message: 'Tag name is required',
         severity: 'error'
       });
       return;
@@ -348,7 +348,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
 
     const res = await axios.delete(`/api/projects/${projectId}/tags?id=${currentNode.id}`);
     if (res.status === 200) {
-      toast.success('删除成功');
+      toast.success('Deleted');
       getTags();
     }
 

@@ -18,7 +18,7 @@ import { getLanguageFromPromptKey, shouldShowPrompt } from './promptUtils';
 export default function PromptSettings() {
   const { projectId } = useParams();
   const { i18n, t } = useTranslation();
-  const { showSuccess, showErrorMessage, SnackbarComponent } = useSnackbar();
+  const { showSuccess, showErrorMessage } = useSnackbar();
 
   // 基础状态
   const [currentLanguage, setCurrentLanguage] = useState(i18n.language === 'en' ? 'en' : 'zh-CN');
@@ -93,11 +93,11 @@ export default function PromptSettings() {
         setTemplates(data.templates);
         setCustomPrompts(data.customPrompts);
       } else {
-        showErrorMessage(data.message || '加载提示词数据失败');
+        showErrorMessage(data.message || 'Failed to load prompts');
       }
     } catch (error) {
       console.error('加载提示词数据出错:', error);
-      showErrorMessage('加载提示词数据失败');
+      showErrorMessage('Failed to load prompts');
     } finally {
       setLoading(false);
     }
@@ -112,7 +112,7 @@ export default function PromptSettings() {
       setPromptContent(content);
     } catch (error) {
       console.error('加载提示词内容出错:', error);
-      showErrorMessage('加载提示词内容失败');
+      showErrorMessage('Failed to load prompt content');
     } finally {
       setLoading(false);
     }
@@ -341,7 +341,6 @@ export default function PromptSettings() {
 
   return (
     <Box>
-      <SnackbarComponent />
 
       {/* 主要分类选择 */}
       <CategoryTabs

@@ -57,7 +57,7 @@ export default function AnnotationDialog({
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
             {image && (
               <Chip
-                label={`${image.answeredQuestions?.length || 0} / ${(image.answeredQuestions?.length || 0) + (image.unansweredQuestions?.length || 0)} 已完成`}
+                label={`${image.answeredQuestions?.length || 0} / ${(image.answeredQuestions?.length || 0) + (image.unansweredQuestions?.length || 0)} done`}
                 color="primary"
                 variant="outlined"
                 size="small"

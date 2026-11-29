@@ -112,7 +112,7 @@ export async function DELETE(request, { params }) {
     // 如果选择了保持领域树不变，直接返回删除结果
     if (domainTreeAction === 'keep') {
       return NextResponse.json({
-        message: '文件删除成功',
+        message: 'File deleted',
         stats: stats,
         domainTreeAction: 'keep',
         cascadeDelete: true
@@ -129,7 +129,7 @@ export async function DELETE(request, { params }) {
         // 清空领域树
         await batchSaveTags(projectId, []);
         return NextResponse.json({
-          message: '文件删除成功，领域树已清空',
+          message: 'File deleted; the domain tree was cleared',
           stats: stats,
           domainTreeAction,
           cascadeDelete: true
@@ -152,7 +152,7 @@ export async function DELETE(request, { params }) {
     }
 
     return NextResponse.json({
-      message: '文件删除成功',
+      message: 'File deleted',
       stats: stats,
       domainTreeAction,
       cascadeDelete: true
@@ -224,7 +224,7 @@ export async function POST(request, { params }) {
 
     // let res = await checkUploadFileInfoByMD5(projectId, md5);
     // if (res) {
-    //   return NextResponse.json({ error: `【${fileName}】该文件已在此项目中存在` }, { status: 400 });
+    //   return NextResponse.json({ error: `${fileName} already exists in this project` }, { status: 400 });
     // }
 
     let fileInfo = await createUploadFileInfo({

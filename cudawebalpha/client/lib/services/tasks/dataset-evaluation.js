@@ -31,7 +31,7 @@ export async function processDatasetEvaluationTask(task) {
     const model = typeof modelInfo === 'string' ? JSON.parse(modelInfo) : modelInfo;
 
     if (!model || !model.modelName) {
-      throw new Error('模型配置不完整');
+      throw new Error('Model configuration is incomplete');
     }
 
     // 1. 查找所有未评估的数据集（score为0或null的数据集）
@@ -71,7 +71,7 @@ export async function processDatasetEvaluationTask(task) {
         endTime: new Date(),
         completedCount: 0,
         totalCount: 0,
-        note: '没有找到需要评估的数据集'
+        note: 'No datasets to evaluate'
       });
       return;
     }
@@ -84,7 +84,7 @@ export async function processDatasetEvaluationTask(task) {
     const totalCount = unevaluatedDatasets.length;
     await updateTask(taskId, {
       totalCount,
-      detail: `待评估数据集数量: ${totalCount}`,
+      detail: `Datasets to evaluate: ${totalCount}`,
       note: ''
     });
 
@@ -108,7 +108,7 @@ export async function processDatasetEvaluationTask(task) {
 
         if (result.success) {
           console.log(
-            `数据集 ${dataset.id} 评估完成，评分: ${result.data.score}，进度: ${successCount + errorCount}/${totalCount}`
+            `Dataset ${dataset.id} evaluated, score: ${result.data.score}, progress: ${successCount + errorCount}/${totalCount}`
           );
           successCount++;
         } else {
@@ -117,7 +117,7 @@ export async function processDatasetEvaluationTask(task) {
         }
 
         // 更新任务进度
-        const progressNote = `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}`;
+        const progressNote = `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}`;
         await updateTask(taskId, {
           completedCount: successCount + errorCount,
           detail: progressNote,
@@ -130,7 +130,7 @@ export async function processDatasetEvaluationTask(task) {
         errorCount++;
 
         // 更新任务进度
-        const progressNote = `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}`;
+        const progressNote = `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}`;
         await updateTask(taskId, {
           completedCount: successCount + errorCount,
           detail: progressNote,
@@ -155,14 +155,14 @@ export async function processDatasetEvaluationTask(task) {
       // 如果任务没有被中断，根据处理结果更新状态
       const finalStatus = errorCount === 0 ? TASK.STATUS.COMPLETED : TASK.STATUS.FAILED;
       const endTime = new Date();
-      const note = `评估完成: 成功 ${successCount} 个，失败 ${errorCount} 个`;
+      const note = `Evaluation complete: ${successCount} succeeded, ${errorCount} failed`;
 
       await updateTask(taskId, {
         status: finalStatus,
         endTime,
         completedCount: successCount + errorCount,
         note,
-        detail: `总计: ${totalCount}, 成功: ${successCount}, 失败: ${errorCount}`
+        detail: `Total: ${totalCount}, succeeded: ${successCount}, failed: ${errorCount}`
       });
 
       console.log(`数据集评估任务完成: ${taskId}, ${note}`);
@@ -174,7 +174,7 @@ export async function processDatasetEvaluationTask(task) {
     await updateTask(taskId, {
       status: TASK.STATUS.FAILED,
       endTime: new Date(),
-      note: `评估失败: ${error.message}`
+      note: `Evaluation failed: ${error.message}`
     });
 
     throw error;

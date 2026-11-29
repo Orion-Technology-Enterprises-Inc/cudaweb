@@ -21,6 +21,8 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useState } from 'react';
 import { useTheme } from '@mui/material/styles';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
+import { toast } from 'sonner';
 
 export default function FileList({ files, selectedFiles, onFileSelect, onFileDownload, onFileDelete, loading }) {
   const theme = useTheme();
@@ -45,13 +47,13 @@ export default function FileList({ files, selectedFiles, onFileSelect, onFileDow
 
   const handleDelete = async (e, file) => {
     e.stopPropagation();
-    if (onFileDelete && window.confirm(`Are you sure you want to delete "${file.name}"?`)) {
+    if (onFileDelete && (await confirmAction(`Are you sure you want to delete "${file.name}"?`, { title: 'Delete?', destructive: true }))) {
       try {
         setDeletingId(file.id);
         await onFileDelete(file.file_id || file.id);
       } catch (error) {
         console.error('Delete error:', error);
-        alert(error.message || 'Failed to delete file');
+        toast.error(error.message || 'Failed to delete file');
       } finally {
         setDeletingId(null);
       }

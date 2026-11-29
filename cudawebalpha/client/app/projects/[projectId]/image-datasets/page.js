@@ -17,6 +17,7 @@ import ExportImageDatasetDialog from './components/ExportImageDatasetDialog';
 import useImageDatasetExport from './hooks/useImageDatasetExport';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { alpha } from '@mui/material/styles';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 export default function ImageDatasetsPage() {
   const { projectId } = useParams();
@@ -62,15 +63,15 @@ export default function ImageDatasetsPage() {
   };
 
   const handleDeleteDataset = async datasetId => {
-    if (confirm(t('imageDatasets.deleteConfirm', '确定要删除这个数据集吗？'))) {
+    if ((await confirmAction(t('imageDatasets.deleteConfirm', 'Delete this dataset?'), { title: 'Delete?', destructive: true }))) {
       try {
         await axios.delete(`/api/projects/${projectId}/image-datasets/${datasetId}`);
-        toast.success(t('imageDatasets.deleteSuccess', '删除成功'));
+        toast.success(t('imageDatasets.deleteSuccess', 'Deleted'));
         // 重新查询数据
         fetchDatasets();
       } catch (error) {
         console.error('Failed to delete dataset:', error);
-        toast.error(t('imageDatasets.deleteFailed', '删除失败'));
+        toast.error(t('imageDatasets.deleteFailed', 'Delete failed'));
       }
     }
   };

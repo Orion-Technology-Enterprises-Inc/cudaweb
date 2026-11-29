@@ -35,10 +35,10 @@ export function useGenerateDataset() {
           }),
           {
             loading: t('datasets.generating'),
-            description: `图片：【${imageName}】\n问题：【${questionInfo}】`,
+            description: `Image: ${imageName}\nQuestion: ${questionInfo}`,
             position: 'top-right',
             success: data => {
-              return '生成数据集成功';
+              return 'Dataset generated';
             },
             error: error => {
               return t('datasets.generateFailed', { error: error.response?.data?.error });
@@ -55,10 +55,10 @@ export function useGenerateDataset() {
           }),
           {
             loading: t('datasets.generating'),
-            description: `问题：【${questionInfo}】`,
+            description: `Question: ${questionInfo}`,
             position: 'top-right',
             success: data => {
-              return '生成数据集成功';
+              return 'Dataset generated';
             },
             error: error => {
               return t('datasets.generateFailed', { error: error.response?.data?.error });
@@ -75,7 +75,7 @@ export function useGenerateDataset() {
       let completed = 0;
       const total = questions.length;
       // 显示带进度的Loading
-      const loadingToastId = toast.loading(`正在处理请求 (${completed}/${total})...`, { position: 'top-right' });
+      const loadingToastId = toast.loading(`Processing requests (${completed}/${total})...`, { position: 'top-right' });
 
       // 处理每个请求
       const processRequest = async question => {
@@ -102,16 +102,16 @@ export function useGenerateDataset() {
 
           const data = response.data;
           completed++;
-          toast.success(`${question.question} 完成`, { position: 'top-right' });
-          toast.loading(`正在处理请求 (${completed}/${total})...`, { id: loadingToastId });
+          toast.success(`${question.question} done`, { position: 'top-right' });
+          toast.loading(`Processing requests (${completed}/${total})...`, { id: loadingToastId });
           return data;
         } catch (error) {
           completed++;
-          toast.error(`${question.question} 失败`, {
+          toast.error(`${question.question}`, {
             description: error.message,
             position: 'top-right'
           });
-          toast.loading(`正在处理请求 (${completed}/${total})...`, { id: loadingToastId });
+          toast.loading(`Processing requests (${completed}/${total})...`, { id: loadingToastId });
           throw error;
         }
       };
@@ -119,7 +119,7 @@ export function useGenerateDataset() {
       try {
         const results = await Promise.allSettled(questions.map(req => processRequest(req)));
         // 全部完成后更新Loading为完成状态
-        toast.success(`全部请求处理完成 (成功: ${results.filter(r => r.status === 'fulfilled').length}/${total})`, {
+        toast.success(`All requests finished (succeeded: ${results.filter(r => r.status === 'fulfilled').length}/${total})`, {
           id: loadingToastId,
           position: 'top-right'
         });

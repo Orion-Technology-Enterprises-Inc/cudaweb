@@ -79,7 +79,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '问题ID不能为空'
+          message: 'Question ID is required'
         },
         { status: 400 }
       );
@@ -89,7 +89,7 @@ export async function POST(request, { params }) {
       return NextResponse.json(
         {
           success: false,
-          message: '模型配置不能为空'
+          message: 'Model configuration is required'
         },
         { status: 400 }
       );

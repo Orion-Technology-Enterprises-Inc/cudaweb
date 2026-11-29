@@ -148,9 +148,9 @@ export default function ImageDatasetCard({
                   sx={{
                     p: 0.5,
                     borderRadius: 1,
-                    color: '#1976d2',
+                    color: 'primary.main',
                     '&:hover': {
-                      backgroundColor: 'rgba(25, 118, 210, 0.1)'
+                      backgroundColor: 'action.hover'
                     }
                   }}
                 >
@@ -168,9 +168,9 @@ export default function ImageDatasetCard({
                   sx={{
                     p: 0.5,
                     borderRadius: 1,
-                    color: '#f57c00',
+                    color: 'warning.main',
                     '&:hover': {
-                      backgroundColor: 'rgba(245, 124, 0, 0.1)'
+                      backgroundColor: 'action.hover'
                     }
                   }}
                 >
@@ -188,9 +188,9 @@ export default function ImageDatasetCard({
                   sx={{
                     p: 0.5,
                     borderRadius: 1,
-                    color: '#d32f2f',
+                    color: 'error.main',
                     '&:hover': {
-                      backgroundColor: 'rgba(211, 47, 47, 0.1)'
+                      backgroundColor: 'action.hover'
                     }
                   }}
                 >

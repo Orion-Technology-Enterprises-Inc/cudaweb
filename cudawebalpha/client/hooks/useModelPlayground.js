@@ -115,7 +115,7 @@ export default function useModelPlayground(projectId, defaultModelId = null, ini
         updatedConversations[modelId].push({
           role: "user",
           content: [
-            { type: "text", text: input || "请描述这个图片" },
+            { type: "text", text: input || "Describe this image" },
             { type: "image_url", image_url: { url: image } },
           ],
         });
@@ -149,7 +149,7 @@ export default function useModelPlayground(projectId, defaultModelId = null, ini
           ...prev,
           [modelId]: [
             ...modelConversation,
-            { role: "error", content: "模型配置不存在" },
+            { role: "error", content: "Model configuration not found" },
           ],
         }));
 
@@ -173,7 +173,7 @@ export default function useModelPlayground(projectId, defaultModelId = null, ini
           requestMessages[lastUserMsgIndex] = {
             role: "user",
             content: [
-              { type: "text", text: input || "请描述这个图片" },
+              { type: "text", text: input || "Describe this image" },
               { type: "image_url", image_url: { url: image } },
             ],
           };
@@ -482,7 +482,7 @@ export default function useModelPlayground(projectId, defaultModelId = null, ini
                   ...modelConversation,
                   {
                     role: "error",
-                    content: `错误: ${data.error || "请求失败"}`,
+                    content: `Error: ${data.error || "Request failed"}`,
                   },
                 ],
               };
@@ -533,7 +533,7 @@ export default function useModelPlayground(projectId, defaultModelId = null, ini
             ...prev,
             [modelId]: [
               ...modelConversation,
-              { role: "error", content: `错误: ${error.message}` },
+              { role: "error", content: `Error: ${error.message}` },
             ],
           };
         });

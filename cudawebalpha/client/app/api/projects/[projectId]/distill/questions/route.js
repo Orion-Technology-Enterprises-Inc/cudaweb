@@ -13,13 +13,13 @@ export async function POST(request, { params }) {
 
     // 验证项目ID
     if (!projectId) {
-      return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
+      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
     const { tagPath, currentTag, tagId, count = 5, model, language = 'zh' } = await request.json();
 
     if (!currentTag || !tagPath) {
-      const errorMsg = language === 'en' ? 'Tag information cannot be empty' : '标签信息不能为空';
+      const errorMsg = language === 'en' ? 'Tag information cannot be empty' : 'Tag information is required';
       return NextResponse.json({ error: errorMsg }, { status: 400 });
     }
 
@@ -96,6 +96,6 @@ export async function POST(request, { params }) {
     return NextResponse.json(savedQuestions);
   } catch (error) {
     console.error('生成问题失败:', String(error));
-    return NextResponse.json({ error: error.message || '生成问题失败' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to generate questions' }, { status: 500 });
   }
 }

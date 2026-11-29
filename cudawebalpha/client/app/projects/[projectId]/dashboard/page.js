@@ -27,6 +27,8 @@ import StorageIcon from '@mui/icons-material/Storage';
 import HubIcon from '@mui/icons-material/Hub';
 import BusinessIcon from '@mui/icons-material/Business';
 import * as styles from './styles/dashboardStyles';
+import PageHeader from '@/components/common/PageHeader';
+import ErrorDetails from '@/components/common/ErrorDetails';
 
 const GB = 1024 ** 3;
 
@@ -110,21 +112,15 @@ export default function DashboardPage({ params }) {
 
   return (
     <Container maxWidth={false} sx={styles.getDashboardContainerStyles(theme)}>
-      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" sx={{ mb: 4 }}>
-        <Box>
-          <Typography variant="h4" fontWeight={700} sx={{ mb: 1 }}>
-            {org?.name || t('dashboard.title')}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {org?.name
-              ? `Organization dashboard${org.role ? ` · ${org.role}` : ''}`
-              : t('dashboard.subtitle')}
-          </Typography>
-        </Box>
-        <Button startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
-          Refresh
-        </Button>
-      </Stack>
+      <PageHeader
+        title={org?.name}
+        description={org?.name ? `Organization dashboard${org.role ? ` · ${org.role}` : ''}` : t('dashboard.subtitle')}
+        actions={
+          <Button variant="outlined" startIcon={<RefreshIcon />} onClick={load} disabled={loading}>
+            Refresh
+          </Button>
+        }
+      />
 
       {loading && !data && (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -228,9 +224,12 @@ export default function DashboardPage({ params }) {
               Corpus {projectId ? '(this project)' : '(all projects)'}
             </Typography>
             {stats?.error ? (
-              <Alert severity="warning" sx={{ mt: 1 }}>
-                Could not read the local database — {stats.error}
-              </Alert>
+              <ErrorDetails
+                sx={{ mt: 1 }}
+                message="Project statistics are unavailable because the local database could not be read."
+                details={stats.error}
+                onRetry={load}
+              />
             ) : (
               <Grid container spacing={2} sx={{ mt: 0 }}>
                 <Grid item xs={6} sm={4} md={2}>

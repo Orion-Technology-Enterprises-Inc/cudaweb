@@ -208,9 +208,15 @@ export default function ProjectLayout({ children, params }) {
 
     window.addEventListener('sidebar-toggle', handleSidebarToggle);
 
+    const handleRightSidebarToggle = () => {
+      setRightSidebarExpanded(localStorage.getItem(RIGHT_SIDEBAR_STORAGE_KEY) !== 'false');
+    };
+    window.addEventListener('right-sidebar-toggle', handleRightSidebarToggle);
+
     return () => {
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('sidebar-toggle', handleSidebarToggle);
+      window.removeEventListener('right-sidebar-toggle', handleRightSidebarToggle);
     };
   }, []);
 
@@ -305,7 +311,18 @@ export default function ProjectLayout({ children, params }) {
               </Typography>
             </Box>
           ) : (
-            <Box sx={{ flex: 1, overflow: 'auto', width: '100%' }}>{children}</Box>
+            <Box
+              sx={{
+                flex: 1,
+                overflow: 'auto',
+                width: '100%',
+                // Room for the floating project tools panel (240px or 64px wide,
+                // 16px from the edge) so it never covers page actions.
+                pr: rightSidebarExpanded ? '272px' : '96px',
+                transition: theme => theme.transitions.create('padding-right')
+              }}>
+              {children}
+            </Box>
           )}
         </Box>
       </Box>

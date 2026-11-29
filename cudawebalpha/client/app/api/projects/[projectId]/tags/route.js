@@ -81,19 +81,19 @@ export async function DELETE(request, { params }) {
     const id = searchParams.get('id');
 
     if (!id) {
-      return NextResponse.json({ error: '标签 ID 是必需的' }, { status: 400 });
+      return NextResponse.json({ error: 'Tag ID is required' }, { status: 400 });
     }
 
     console.log(`正在删除标签: ${id}`);
     const result = await deleteTag(id);
     console.log(`删除标签成功: ${id}`);
 
-    return NextResponse.json({ success: true, message: '删除标签成功', data: result });
+    return NextResponse.json({ success: true, message: 'Tag deleted', data: result });
   } catch (error) {
     console.error('删除标签失败:', String(error));
     return NextResponse.json(
       {
-        error: error.message || '删除标签失败',
+        error: error.message || 'Failed to delete tag',
         success: false
       },
       { status: 500 }

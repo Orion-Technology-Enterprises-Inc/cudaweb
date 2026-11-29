@@ -7,7 +7,6 @@ export default function TrainLayout({ children }) {
     <AppLayout
       currentProject={null}
       requireAuth={true}
-      showNavbar={false}
       sidebarWidthExpanded={240}>
       {children}
     </AppLayout>

@@ -68,7 +68,7 @@ export async function generateQuestionsForChunk(projectId, chunkId, options) {
     const { model, language = '中文', number } = options;
 
     if (!model) {
-      throw new Error('模型名称不能为空');
+      throw new Error('Model name is required');
     }
 
     // 并行获取文本块内容和项目配置
@@ -79,7 +79,7 @@ export async function generateQuestionsForChunk(projectId, chunkId, options) {
     ]);
 
     if (!chunk) {
-      throw new Error('文本块不存在');
+      throw new Error('Text chunk not found');
     }
 
     // 获取项目配置信息
@@ -120,7 +120,7 @@ export async function generateQuestionsForChunk(projectId, chunkId, options) {
 
     const questions = randomRemoveQuestionMark(originalQuestions, questionMaskRemovingProbability);
     if (!questions || !Array.isArray(questions)) {
-      throw new Error('生成问题失败');
+      throw new Error('Failed to generate questions');
     }
 
     if (questions.length === 0) {
@@ -279,14 +279,14 @@ export async function generateQuestionsForChunkWithGA(projectId, chunkId, option
     const { model, language = '中文', number } = options;
 
     if (!model) {
-      throw new Error('模型名称不能为空');
+      throw new Error('Model name is required');
     }
 
     // 并行获取文本块内容和项目配置
     const [chunk, taskConfig] = await Promise.all([getChunkById(chunkId), getTaskConfig(projectId)]);
 
     if (!chunk) {
-      throw new Error('文本块不存在');
+      throw new Error('Text chunk not found');
     }
 
     // 获取项目配置信息
@@ -433,7 +433,7 @@ export async function generateQuestionsForChunkWithGA(projectId, chunkId, option
       const questions = randomRemoveQuestionMark(originalQuestions, questionMaskRemovingProbability);
 
       if (!questions || !Array.isArray(questions)) {
-        throw new Error('生成问题失败');
+        throw new Error('Failed to generate questions');
       }
 
       let labelPromptExists = false;

@@ -23,7 +23,7 @@ export async function processMultiTurnGenerationTask(task) {
     try {
       modelInfo = JSON.parse(task.modelInfo);
     } catch (error) {
-      throw new Error(`配置信息解析失败: ${error.message}`);
+      throw new Error(`Failed to parse configuration: ${error.message}`);
     }
 
     // 从任务对象直接获取项目 ID
@@ -48,7 +48,7 @@ export async function processMultiTurnGenerationTask(task) {
     if (allQuestions.length === 0) {
       await updateTask(task.id, {
         status: 1, // 1 表示完成
-        detail: '没有可处理的问题（需要已生成答案的问题）',
+        detail: 'No questions to process (questions need answers first)',
         note: '',
         endTime: new Date()
       });
@@ -66,7 +66,7 @@ export async function processMultiTurnGenerationTask(task) {
     if (questionsWithoutMultiTurn.length === 0) {
       await updateTask(task.id, {
         status: 1, // 1 表示完成
-        detail: '所有问题都已生成多轮对话',
+        detail: 'All questions already have multi-turn conversations',
         note: '',
         endTime: new Date()
       });
@@ -81,7 +81,7 @@ export async function processMultiTurnGenerationTask(task) {
     const totalCount = questionsWithoutMultiTurn.length;
     await updateTask(task.id, {
       totalCount,
-      detail: `待处理问题数量: ${totalCount}`,
+      detail: `Questions to process: ${totalCount}`,
       note: ''
     });
 
@@ -125,7 +125,7 @@ export async function processMultiTurnGenerationTask(task) {
         }
 
         // 更新任务进度
-        const progressNote = `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成对话: ${totalConversations}`;
+        const progressNote = `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, conversations generated: ${totalConversations}`;
         console.log(progressNote);
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
@@ -143,7 +143,7 @@ export async function processMultiTurnGenerationTask(task) {
         errorCount++;
 
         // 更新任务进度
-        const progressNote = `已处理: ${successCount + errorCount}/${totalCount}, 成功: ${successCount}, 失败: ${errorCount}, 共生成对话: ${totalConversations}`;
+        const progressNote = `Processed: ${successCount + errorCount}/${totalCount}, succeeded: ${successCount}, failed: ${errorCount}, conversations generated: ${totalConversations}`;
         await updateTask(task.id, {
           completedCount: successCount + errorCount,
           detail: progressNote,
@@ -176,8 +176,8 @@ export async function processMultiTurnGenerationTask(task) {
     console.error('处理多轮对话生成任务出错:', error);
     await updateTask(task.id, {
       status: 2, // 2 表示失败
-      detail: `处理失败: ${error.message}`,
-      note: `处理失败: ${error.message}`,
+      detail: `Failed: ${error.message}`,
+      note: `Failed: ${error.message}`,
       endTime: new Date()
     });
   }

@@ -96,6 +96,6 @@ export async function PUT(request) {
     return NextResponse.json(data);
   } catch (error) {
     console.error('更新问题失败:', String(error));
-    return NextResponse.json({ error: error.message || '更新问题失败' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Failed to update question' }, { status: 500 });
   }
 }

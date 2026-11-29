@@ -103,7 +103,7 @@ export async function writeJsonFile(filePath, data) {
     } catch (validationError) {
       // 验证失败，删除临时文件并抛出错误
       await fs.promises.unlink(tempFilePath).catch(() => {});
-      throw new Error(`写入的JSON文件内容无效: ${validationError.message}`);
+      throw new Error(`Invalid JSON file content: ${validationError.message}`);
     }
     return data;
   } catch (error) {

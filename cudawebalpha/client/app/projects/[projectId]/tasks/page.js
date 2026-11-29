@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 // 导入任务管理组件
 import TaskFilters from '@/components/tasks/TaskFilters';
 import TasksTable from '@/components/tasks/TasksTable';
+import { confirmAction } from '@/components/common/ConfirmDialogHost';
 
 export default function TasksPage({ params }) {
   const { projectId } = params;
@@ -82,7 +83,7 @@ export default function TasksPage({ params }) {
 
   // 删除任务
   const handleDeleteTask = async taskId => {
-    if (!confirm(t('tasks.confirmDelete'))) return;
+    if (!(await confirmAction(t('tasks.confirmDelete'), { title: 'Delete?', destructive: true }))) return;
 
     try {
       const response = await axios.delete(`/api/projects/${projectId}/tasks/${taskId}`);
@@ -100,7 +101,7 @@ export default function TasksPage({ params }) {
 
   // 中断任务
   const handleAbortTask = async taskId => {
-    if (!confirm(t('tasks.confirmAbort'))) return;
+    if (!(await confirmAction(t('tasks.confirmAbort'), { title: 'Stop this task?', confirmText: 'Stop task', destructive: true }))) return;
 
     try {
       const response = await axios.patch(`/api/projects/${projectId}/tasks/${taskId}`, {
